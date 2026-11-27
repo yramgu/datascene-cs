@@ -1,0 +1,290 @@
+@implements IAsyncDisposable
+@inject ProjectState State
+@inject UiState Ui
+@inject AppCommands Cmd
+@inject INativeHost Host
+@inject DragService Drag
+@inject PlotEngine Engine
+@inject IJSRuntime JS
+
+@{
+    var has = State.Session is not null;
+    var grid = has && State.Project.Layout == "grid";
+    var plots = has ? State.Project.Plots : [];
+}
+<div class="centre">
+    @if (has && !grid && plots.Count > 0)
+    {
+        <div class="tabs" role="tablist">
+            @for (var i = 0; i < plots.Count; i++)
+            {
+                var p = plots[i];
+                var index = i;
+                var on = p.Id == State.ActiveId;
+                <div class="tab @(on ? "on" : "") @(Drag.DraggingTab is not null ? "accepts" : "")"
+                     data-drag="tab" data-index="@index" data-drop="@($"tab:{index}")">
+                    <button type="button" class="t" role="tab" aria-selected="@(on ? "true" : "false")"
+                            title="@($"{Title(p)}  (double-click to rename)")"
+                            @onclick="() => State.SetActive(p.Id)" @ondblclick="() => Cmd.RenamePlot(p.Id)">@Title(p)</button>
+                    <button type="button" class="x" aria-label="@($"Delete plot {Title(p)}")" title="Delete plot"
+                            @onclick="() => Cmd.DeletePlot(p.Id)"><Icon Path="@Icons.Close" Size="11" Stroke="1.8" /></button>
+                </div>
+            }
+            <button type="button" class="add" aria-label="New plot" title="New plot (Ctrl+T)" @onclick="Cmd.NewPlot">
+                <Icon Path="@Icons.Plus" Stroke="1.5" />
+            </button>
+        </div>
+    }
+    <div class="plot-host @(grid ? "grid" : "")">
+        <div class="plots-root single" @ref="root"></div>
+        @if (has && plots.Count == 0)
+        {
+            <div class="plot-empty">
+                @if (State.Project.Datasets.Count == 0)
+                {
+                    <div>Add a data source to start: a CSV file or a SQLite database.</div>
+                    <div class="actions">
+                        <button type="button" class="btn primary" @onclick="Cmd.AddSource">Add data source…</button>
+                        <button type="button" class="btn" @onclick="Cmd.OpenDemo">Open the demo project</button>
+                    </div>
+                }
+                else
+                {
+                    <div>Create a plot with Plot › New plot (Ctrl+T).</div>
+                    <div class="actions"><button type="button" class="btn primary" @onclick="Cmd.NewPlot">New plot</button></div>
+                }
+            </div>
+        }
+    </div>
+    @if (has && plots.Count > 0)
+    {
+        <TablePanel Tick="Tick" />
+    }
+</div>
+
+@code {
+    private const int RenderDelayMs = 120;  // coalesce bursts of edits into one redraw
+    private const int ExportW = 1200, ExportH = 600;
+
+    [Parameter] public int Tick { get; set; }
+
+    private ElementReference root;
+    private DotNetObjectReference<PlotArea>? self;
+    private bool ready;
+    private bool firstPlotDone;
+    private HashSet<string> stale = [];   // plots whose figure must be (re)drawn
+    private HashSet<string> known = [];   // plot ids seen so far (new ones start stale)
+    private CancellationTokenSource? renderTimer;
+
+    private static string Title(PlotSpec p) => p.Title.Length > 0 ? p.Title : p.Id;
+
+    private bool IsGrid => State.Session is not null && State.Project.Layout == "grid";
+
+    protected override void OnInitialized()
+    {
+        State.ProjectLoaded += ProjectLoaded;
+        State.PlotsChanged += PlotsChanged;
+        State.ActivePlotChanged += ActiveChanged;
+        State.SpecChanged += SpecChanged;
+        State.LayoutChanged += LayoutChanged;
+        State.CrossChanged += CrossChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        self = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("ds.init", root, self);
+        ready = true;
+        if (State.Session is not null) ProjectLoaded();
+    }
+
+    // ---- state events → stale plots ----
+
+    private void ProjectLoaded() => InvokeAsync(async () =>
+    {
+        known = State.PlotIds().ToHashSet();
+        stale = [.. known];
+        Ui.Warnings.Clear();
+        await SyncLayout();
+        await Flush();
+    });
+
+    private void PlotsChanged() => InvokeAsync(async () =>
+    {
+        var ids = State.PlotIds().ToHashSet();
+        stale = stale.Intersect(ids).Union(ids.Except(known)).ToHashSet();
+        known = ids;
+        await SyncLayout();
+        await Flush();
+    });
+
+    private void ActiveChanged(string _) => InvokeAsync(async () =>
+    {
+        await SyncLayout();
+        await Flush();
+    });
+
+    private void SpecChanged(string pid)
+    {
+        stale.Add(pid);
+        renderTimer?.Cancel();
+        var cts = renderTimer = new CancellationTokenSource();
+        _ = Task.Delay(RenderDelayMs, cts.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled) _ = InvokeAsync(Flush);
+        }, TaskScheduler.Default);
+    }
+
+    private void LayoutChanged(string _) => InvokeAsync(async () =>
+    {
+        stale = State.PlotIds().ToHashSet();  // grid cells use the compact style, tabs the full one
+        await SyncLayout();
+        await Flush();
+    });
+
+    private void CrossChanged() => InvokeAsync(async () =>
+    {
+        // The source plot gets a highlight, the other plots of its dataset get filtered: redraw them all.
+        stale.UnionWith(State.PlotIds());
+        await Flush();
+    });
+
+    // ---- drawing ----
+
+    private async Task SyncLayout()
+    {
+        if (!ready || State.Session is null) return;
+        var ids = State.PlotIds();
+        await JS.InvokeVoidAsync("ds.layout", IsGrid ? "grid" : "single", ids, State.ActiveId);
+    }
+
+    /// <summary>Draw the stale plots that are visible: the active one in tabs, all of them in grid.</summary>
+    private async Task Flush()
+    {
+        renderTimer?.Cancel();
+        if (!ready || State.Session is null) return;
+        var targets = IsGrid ? State.PlotIds() : State.ActiveId is { } a ? [a] : [];
+        var drew = false;
+        foreach (var pid in targets.Where(stale.Contains).ToList())
+        {
+            await Render(pid);
+            drew = true;
+        }
+        if (drew) Ui.Refresh();
+        if (drew && !firstPlotDone)
+        {
+            firstPlotDone = true;
+            Timings.Mark("first_plot");
+            await AfterFirstPlot();
+        }
+    }
+
+    private async Task Render(string pid)
+    {
+        var spec = State.Spec(pid);
+        if (spec is null) return;
+        JsonObject fig;
+        var warnings = new List<string>();
+        try
+        {
+            var (f, data) = State.Session!.FigureAndData(pid);
+            fig = f;
+            warnings = data.Warnings;
+        }
+        catch (DataScene.Core.Pipeline.PlotError ex)  // spec problems, phrased for the user
+        {
+            fig = DataScene.Core.Figures.FigureBuilder.MessageFigure(spec.Title, string.Join("<br>", ex.Message.Split("; ")));
+        }
+        catch (Exception ex)  // e.g. the source file is gone
+        {
+            fig = DataScene.Core.Figures.FigureBuilder.MessageFigure(spec.Title, $"Cannot read the data:<br>{ex.Message}");
+        }
+        Ui.Warnings[pid] = warnings;
+        stale.Remove(pid);
+        var shown = IsGrid ? DataScene.Core.Figures.FigureBuilder.Compact(fig) : fig;
+        try
+        {
+            await JS.InvokeVoidAsync("ds.render", pid, shown.ToJsonString());
+        }
+        catch (JSException ex)
+        {
+            Ui.ShowMessage($"Plotly could not draw the plot: {ex.Message}", 8000);
+        }
+    }
+
+    // ---- events from the page ----
+
+    [JSInvokable]
+    public void OnSelect(string id) => State.SetActive(id);
+
+    [JSInvokable]
+    public void OnClick(string id, string pointsJson)
+    {
+        var points = JsonNode.Parse(pointsJson)!.AsArray().Select(p => new DataScene.Core.Projects.ClickPoint(
+            p!["series"]?.GetValue<string>(), p["x"]?.DeepClone(), p["y"]?.DeepClone(), p["key"]?.DeepClone())).ToList();
+        State.PlotClicked(id, points);
+    }
+
+    [JSInvokable]
+    public void OnLegend(string id, string key) => State.LegendClicked(id, key);
+
+    // ---- automation (--benchmark / --export-test) ----
+
+    private async Task AfterFirstPlot()
+    {
+        var args = AppStartup.Args;
+        if (args.ExportTest is { } dir) await RunExportTest(dir);
+        if (args.Benchmark is { } bench) Timings.Write(bench);
+        if (args.Automated) Host.Quit();
+    }
+
+    /// <summary>Export the active plot in every format (the smoke test of a build), like the Python app.</summary>
+    private async Task RunExportTest(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var pid = State.ActiveId!;
+        var fig = State.Session!.Figure(pid);
+        var stem = Path.Combine(dir, $"export_{pid}");
+        var results = new JsonObject();
+        foreach (var kind in new[] { "png", "svg", "pdf", "html-embed", "html-cdn" })
+        {
+            var path = kind switch
+            {
+                "html-embed" => stem + "_offline.html",
+                "html-cdn" => stem + "_cdn.html",
+                _ => $"{stem}.{kind}",
+            };
+            try
+            {
+                if (kind.StartsWith("html"))
+                {
+                    File.WriteAllText(path, DataScene.Core.Export.HtmlExport.HtmlDocument(fig, Title(State.Spec(pid)!), kind == "html-cdn" ? "cdn" : "embed"));
+                }
+                else
+                {
+                    await Engine.WriteImage(kind, path, ExportW, ExportH, 2, pid, fig);
+                }
+                results[kind] = new JsonObject { ["ok"] = true, ["path"] = path, ["bytes"] = new FileInfo(path).Length };
+            }
+            catch (Exception ex)
+            {
+                results[kind] = new JsonObject { ["ok"] = false, ["error"] = ex.Message };
+            }
+        }
+        File.WriteAllText(Path.Combine(dir, "export_test.json"), results.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        State.ProjectLoaded -= ProjectLoaded;
+        State.PlotsChanged -= PlotsChanged;
+        State.ActivePlotChanged -= ActiveChanged;
+        State.SpecChanged -= SpecChanged;
+        State.LayoutChanged -= LayoutChanged;
+        State.CrossChanged -= CrossChanged;
+        renderTimer?.Cancel();
+        self?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

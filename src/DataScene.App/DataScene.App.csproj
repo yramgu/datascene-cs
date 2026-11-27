@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>DataScene.App</RootNamespace>
+    <AssemblyName>DataScene</AssemblyName>
+    <Version>1.1.0</Version>
+    <Product>DataScene</Product>
+    <AssemblyTitle>DataScene</AssemblyTitle>
+    <Description>Plots multi-dimensional test data from CSV files and SQLite databases.</Description>
+    <ApplicationIcon>Assets\DataScene.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.130" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DataScene.Core\DataScene.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\DataScene.ico" />
+    <!-- The bundled demo project (the same files as the Python app's data folder). -->
+    <None Include="Demo\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The page serves wwwroot\plotly.min.js; Core's own copy (for the CLI) would be 4.6 MB twice in the publish. -->
+  <Target Name="DropDuplicatePlotly" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == 'Resources\plotly.min.js'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -1,0 +1,419 @@
+@using DataScene.Core.Sources
+@using DataScene.Core.Data
+@using DataScene.Core.Pipeline
+@implements IDisposable
+@inject Modal<object?, DatasetRef> Modal
+@inject INativeHost Host
+@inject Settings AppSettings
+
+@if (Modal.IsOpen)
+{
+    <div class="overlay"></div>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="src-title">
+        <div class="dh">
+            <h2 id="src-title">Add data source</h2>
+            <div class="grow"></div>
+            <button type="button" class="icon-btn" aria-label="Close" @onclick="Cancel"><Icon Path="@Icons.Close" Size="13" Stroke="1.8" /></button>
+        </div>
+        <div class="db src">
+            <div class="segtabs">
+                <button type="button" class="@(tab == "csv" ? "on" : "")" aria-pressed="@(tab == "csv")" @onclick="CsvTab">CSV file</button>
+                <button type="button" class="@(tab == "sqlite" ? "on" : "")" aria-pressed="@(tab == "sqlite")" @onclick="SqliteTab">SQLite database</button>
+            </div>
+            @if (tab == "csv")
+            {
+                <div class="stack">
+                    <label class="lbl" for="src-csv-path">File</label>
+                    <div class="pathrow">
+                        <input id="src-csv-path" type="text" placeholder="Choose a .csv file" value="@csvPath" @onchange="SetCsvPath" />
+                        <button type="button" class="btn hv" @onclick="BrowseCsv">Browse…</button>
+                    </div>
+                </div>
+                <div class="opts">
+                    <div class="stack">
+                        <label class="lbl" for="src-delim">Delimiter</label>
+                        <select id="src-delim" @onchange="e => SetOption(() => delim = Delim((string)e.Value!))">
+                            @foreach (var (label, value) in Delimiters)
+                            {
+                                <option value="@value" selected="@(DelimKey(delim) == value)">@(value == "auto" ? autoLabel : label)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="stack">
+                        <label class="lbl" for="src-dec">Decimal separator</label>
+                        <select id="src-dec" @onchange="e => SetOption(() => dec = (string)e.Value!)">
+                            <option value="." selected="@(dec == ".")">Point (1.5)</option>
+                            <option value="," selected="@(dec == ",")">Comma (1,5)</option>
+                        </select>
+                    </div>
+                    <div class="stack">
+                        <label class="lbl" for="src-enc">Encoding</label>
+                        <select id="src-enc" @onchange="e => SetOption(() => enc = (string)e.Value!)">
+                            @foreach (var (label, value) in CsvSource.Encodings)
+                            {
+                                <option value="@value" selected="@(enc == value)">@label</option>
+                            }
+                        </select>
+                    </div>
+                    <label class="check hdr"><input type="checkbox" checked="@header" @onchange="e => SetOption(() => header = (bool)e.Value!)" /><span>First row is the header</span></label>
+                </div>
+            }
+            else
+            {
+                <div class="stack">
+                    <label class="lbl" for="src-db-path">Database file</label>
+                    <div class="pathrow">
+                        <input id="src-db-path" type="text" placeholder="Choose a .sqlite / .db file" value="@dbPath" @onchange="SetDbPath" />
+                        <button type="button" class="btn hv" @onclick="BrowseDb">Browse…</button>
+                    </div>
+                </div>
+                <div class="modes">
+                    <label class="check"><input type="radio" name="src-mode" checked="@(!useSql)" @onchange="TableMode" /><span>Read a table</span></label>
+                    <label class="check"><input type="radio" name="src-mode" checked="@useSql" @onchange="SqlMode" /><span>Run an SQL query</span></label>
+                </div>
+                @if (!useSql)
+                {
+                    <div class="tcards">
+                        @foreach (var (name, info) in tables)
+                        {
+                            <button type="button" class="@(name == table ? "on" : "")" aria-pressed="@(name == table)" title="@($"{name}: {info}")"
+                                    @onclick="() => PickTable(name)">
+                                <Icon Path="@Icons.Table" Size="14" Stroke="1.3" Color="#52514e" />
+                                <span class="tn">@name</span><span class="ti">@info</span>
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <textarea class="sql" aria-label="SQL query" rows="5" placeholder="SELECT band, avg(evm_pct) AS evm FROM measurements GROUP BY band"
+                              value="@sql" @oninput="SetSql"></textarea>
+                }
+            }
+            <div class="stack">
+                <div class="lbl" style="font-weight: 600">Preview</div>
+                <div class="pv">
+                    @if (preview is not null)
+                    {
+                        <table class="grid">
+                            <thead><tr>
+                                @foreach (var c in preview.Columns)
+                                {
+                                    <th class="l" title="@($"{c.Name}: {schema![c.Name].Dtype} {schema[c.Name].Role}")">@c.Name</th>
+                                }
+                            </tr></thead>
+                            <tbody>
+                                @if (tab == "csv")
+                                {
+                                    <tr class="types">
+                                        @foreach (var c in preview.Columns)
+                                        {
+                                            var col = c.Name;
+                                            <td class="l">
+                                                <select aria-label="@($"Type of column {col}")" @onchange="e => SetType(col, (string)e.Value!)">
+                                                    @foreach (var (label, value) in ColumnTypes)
+                                                    {
+                                                        <option value="@value" selected="@(TypeOf(col) == value)">@label</option>
+                                                    }
+                                                </select>
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                                @for (var r = 0; r < Math.Min(PreviewRows, preview.RowCount); r++)
+                                {
+                                    var row = r;
+                                    <tr>
+                                        @foreach (var c in preview.Columns)
+                                        {
+                                            <td class="@(c.Kind == ColumnKind.Number ? "" : "l")">@(c.IsBlank(row) ? "" : Keys.FormatValue(c.Get(row)))</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+                <div class="pvnote @(previewError ? "err" : "")">@status</div>
+            </div>
+        </div>
+        <div class="df">
+            <button type="button" class="btn hv" @onclick="Cancel">Cancel</button>
+            <button type="button" class="btn primary hv" disabled="@(preview is null)" @onclick="Accept">Add source</button>
+        </div>
+    </div>
+}
+
+@code {
+    private const int PreviewRows = 8;
+    private const int SqlDelayMs = 600;
+
+    private static readonly (string Label, string Value)[] Delimiters =
+        [("Auto-detect", "auto"), ("Comma", ","), ("Semicolon", ";"), ("Tab", "tab"), ("Pipe", "|")];
+
+    private static readonly (string Label, string Value)[] ColumnTypes =
+        [("Number", "number"), ("Category", "category"), ("Date", "date"), ("Text", "text")];
+
+    private static readonly Dictionary<char, string> DelimiterNames = new() { [','] = "comma", [';'] = "semicolon", ['\t'] = "tab", ['|'] = "pipe" };
+
+    private string tab = "csv";
+    private string csvPath = "", dbPath = "", sql = "";
+    private string? delim;  // null = sniff
+    private string dec = ".", enc = "utf-8";
+    private bool header = true, useSql;
+    private string autoLabel = "Auto-detect";
+    private List<(string Name, string Info)> tables = [];
+    private string? table;
+    private Table? preview;
+    private Dictionary<string, FieldInfo>? schema;
+    private string status = "Choose a file to see a preview.";
+    private bool previewError;
+    private readonly Dictionary<string, string> picked = new();   // types chosen in the preview
+    private Dictionary<string, string> autoTypes = new();         // types detected with the current read options
+    private string? autoKey;
+    private CancellationTokenSource? sqlTimer;
+
+    protected override void OnInitialized() => Modal.Changed += Opened;
+
+    private void Opened() => InvokeAsync(() =>
+    {
+        if (Modal.IsOpen) Reset();
+        StateHasChanged();
+    });
+
+    private void Reset()
+    {
+        tab = "csv";
+        csvPath = dbPath = sql = "";
+        delim = null;
+        dec = ".";
+        enc = "utf-8";
+        header = true;
+        useSql = false;
+        autoLabel = "Auto-detect";
+        tables = [];
+        table = null;
+        picked.Clear();
+        autoTypes = new();
+        autoKey = null;
+        ShowError("Choose a file to see a preview.", error: false);
+    }
+
+    private static string DelimKey(string? d) => d switch { null => "auto", "\t" => "tab", _ => d };
+
+    private static string? Delim(string key) => key switch { "auto" => null, "tab" => "\t", _ => key };
+
+    private string CsvKey() => string.Join("\u0001", csvPath.Trim(), DelimKey(delim), dec, enc, header);
+
+    private static string TypeOfDtype(string dtype) => dtype is "number" or "date" ? dtype : "category";
+
+    private string TypeOf(string col) => picked.GetValueOrDefault(col) ?? autoTypes.GetValueOrDefault(col, "category");
+
+    /// <summary>Types picked in the preview that differ from the detected ones (none when the read options changed).</summary>
+    private Dictionary<string, string> Overrides() => autoKey != CsvKey()
+        ? new()
+        : picked.Where(kv => kv.Value != autoTypes.GetValueOrDefault(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+    /// <summary>The DatasetRef the inputs describe (absolute paths here; the project stores them relative).</summary>
+    private DatasetRef BuildRef()
+    {
+        if (tab == "csv")
+        {
+            if (csvPath.Trim().Length == 0) throw new SourceError("Choose a CSV file");
+            var path = Path.GetFullPath(csvPath.Trim());
+            var opts = new CsvOptions { Delimiter = delim, Decimal = dec, Encoding = enc, Header = header, ColumnTypes = Overrides() };
+            return new DatasetRef { Id = "new", Name = Path.GetFileName(path), Kind = "csv", Path = path, Csv = opts };
+        }
+        if (dbPath.Trim().Length == 0) throw new SourceError("Choose a SQLite database");
+        var db = Path.GetFullPath(dbPath.Trim());
+        string? t = null, q = null;
+        if (useSql)
+        {
+            q = sql.Trim();
+            if (q.Length == 0) throw new SourceError("Type an SQL query");
+        }
+        else
+        {
+            t = table ?? throw new SourceError("Choose a table or view");
+        }
+        return new DatasetRef { Id = "new", Name = $"{Path.GetFileName(db)} › {t ?? "query"}", Kind = "sqlite", Path = db, Table = t, Sql = q };
+    }
+
+    private void RefreshPreview()
+    {
+        sqlTimer?.Cancel();
+        DatasetRef r;
+        Table t;
+        try
+        {
+            r = BuildRef();
+            t = Loader.Load(r);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex is FileNotFoundException ? $"No such file: {ex.Message}" : ex.Message);
+            return;
+        }
+        var csv = r.Kind == "csv";
+        schema = Schema.Infer(t);
+        if (csv)
+        {
+            try
+            {
+                autoLabel = $"Auto-detect ({DelimiterNames.GetValueOrDefault(CsvSource.SniffDelimiter(r.Path, enc), "other")})";
+            }
+            catch (Exception)
+            {
+                autoLabel = "Auto-detect";
+            }
+            if (autoKey != CsvKey())  // read without overrides: these are the detected types
+            {
+                autoKey = CsvKey();
+                autoTypes = schema.ToDictionary(kv => kv.Key, kv => TypeOfDtype(kv.Value.Dtype));
+                picked.Clear();
+            }
+        }
+        preview = t;
+        previewError = false;
+        var cols = $"{t.Columns.Count} column{(t.Columns.Count != 1 ? "s" : "")}";
+        status = $"Showing {Math.Min(PreviewRows, t.RowCount):N0} of {t.RowCount:N0} rows and {cols}.";
+        status += csv ? " Change a column type if detection got it wrong."
+                      : $" {(r.Table is not null ? $"Table {r.Table}" : "Query result")}, opened read-only. The file path is stored relative to the project file.";
+    }
+
+    private void ShowError(string message, bool error = true)
+    {
+        preview = null;
+        schema = null;
+        status = message;
+        previewError = error;
+    }
+
+    private void CsvTab()
+    {
+        tab = "csv";
+        RefreshPreview();
+    }
+
+    private void SqliteTab()
+    {
+        tab = "sqlite";
+        RefreshPreview();
+    }
+
+    private void SetOption(Action set)
+    {
+        set();
+        RefreshPreview();
+    }
+
+    private void SetType(string col, string type)
+    {
+        picked[col] = type;
+        RefreshPreview();
+    }
+
+    private void SetCsvPath(ChangeEventArgs e)
+    {
+        csvPath = (string?)e.Value ?? "";
+        RefreshPreview();
+    }
+
+    private void SetDbPath(ChangeEventArgs e)
+    {
+        dbPath = (string?)e.Value ?? "";
+        LoadTables();
+    }
+
+    private void BrowseCsv()
+    {
+        if (Host.AskOpenFile("Open CSV file", "CSV files (*.csv;*.tsv;*.txt)|*.csv;*.tsv;*.txt|All files (*.*)|*.*", AppSettings.OpenDir()) is not { } path) return;
+        AppSettings.RememberOpened(path);
+        csvPath = path;
+        RefreshPreview();
+    }
+
+    private void BrowseDb()
+    {
+        if (Host.AskOpenFile("Open SQLite database", "SQLite databases (*.sqlite;*.sqlite3;*.db)|*.sqlite;*.sqlite3;*.db|All files (*.*)|*.*", AppSettings.OpenDir()) is not { } path) return;
+        AppSettings.RememberOpened(path);
+        dbPath = path;
+        LoadTables();
+    }
+
+    private void LoadTables()
+    {
+        tables = [];
+        table = null;
+        if (dbPath.Trim().Length == 0)
+        {
+            ShowError("Choose a file to see a preview.", error: false);
+            return;
+        }
+        try
+        {
+            tables = SqliteSource.ObjectsWithInfo(Path.GetFullPath(dbPath.Trim()));
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex is FileNotFoundException ? $"No such file: {ex.Message}" : ex.Message);
+            return;
+        }
+        table = tables.Count > 0 ? tables[0].Name : null;
+        RefreshPreview();
+    }
+
+    private void PickTable(string name)
+    {
+        table = name;
+        RefreshPreview();
+    }
+
+    private void TableMode()
+    {
+        useSql = false;
+        RefreshPreview();
+    }
+
+    private void SqlMode()
+    {
+        useSql = true;
+        RefreshPreview();
+    }
+
+    /// <summary>The query previews as you type, once you pause.</summary>
+    private void SetSql(ChangeEventArgs e)
+    {
+        sql = (string?)e.Value ?? "";
+        sqlTimer?.Cancel();
+        var cts = sqlTimer = new CancellationTokenSource();
+        _ = Task.Delay(SqlDelayMs, cts.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled) _ = InvokeAsync(() =>
+            {
+                RefreshPreview();
+                StateHasChanged();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void Accept()
+    {
+        try
+        {
+            Modal.Close(BuildRef());
+        }
+        catch (SourceError ex)
+        {
+            ShowError(ex.Message);
+        }
+    }
+
+    private void Cancel() => Modal.Close(null);
+
+    public void Dispose()
+    {
+        Modal.Changed -= Opened;
+        sqlTimer?.Cancel();
+    }
+}

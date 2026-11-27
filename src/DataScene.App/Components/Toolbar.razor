@@ -1,0 +1,72 @@
+@inject ProjectState State
+@inject AppCommands Cmd
+
+@{
+    var has = Cmd.HasProject;
+    var grid = has && State.Project.Layout == "grid";
+    var linked = has && State.Project.Linked;
+}
+<div class="toolbar">
+    <button type="button" class="tb-btn hv" title="Add a CSV file or a SQLite table" @onclick="Cmd.AddSource">
+        <Icon Path="@Icons.Source" />Add data source
+    </button>
+    <span class="tb-sep" aria-hidden="true"></span>
+    <button type="button" class="tb-btn hv" title="New plot (Ctrl+T)" disabled="@(!Cmd.HasData)" @onclick="Cmd.NewPlot">
+        <Icon Path="@Icons.Plus" Stroke="1.5" />New plot
+    </button>
+    <button type="button" class="tb-btn hv" title="Duplicate plot (Ctrl+D)" disabled="@(!Cmd.HasPlot)" @onclick="Cmd.DuplicatePlot">
+        <Icon Path="@Icons.Duplicate" />Duplicate
+    </button>
+    <button type="button" class="tb-btn hv" title="Delete plot" disabled="@(!Cmd.HasPlot)" @onclick="() => Cmd.DeletePlot()">
+        <Icon Path="@Icons.Delete" />Delete
+    </button>
+    <span class="tb-sep" aria-hidden="true"></span>
+    <button type="button" class="tb-btn hv" title="Save (Ctrl+S)" disabled="@(!has)" @onclick="() => Cmd.Save()">
+        <Icon Path="@Icons.Save" />Save
+    </button>
+    <button type="button" class="tb-btn hv" disabled="@(!State.Undo.CanUndo)" @onclick="Cmd.Undo"
+            title="@(State.Undo.CanUndo ? $"Undo {State.Undo.UndoText} (Ctrl+Z)" : "Undo (Ctrl+Z)")">
+        <Icon Path="@Icons.Undo" />Undo
+    </button>
+    <button type="button" class="tb-btn hv" disabled="@(!State.Undo.CanRedo)" @onclick="Cmd.Redo"
+            title="@(State.Undo.CanRedo ? $"Redo {State.Undo.RedoText} (Ctrl+Y)" : "Redo (Ctrl+Y)")">
+        <Icon Path="@Icons.Redo" />Redo
+    </button>
+    <span class="tb-sep" aria-hidden="true"></span>
+    <span class="tb-label">Layout</span>
+    <div class="seg">
+        <button type="button" class="@(grid ? "" : "on")" aria-pressed="@(!grid)" title="One plot at a time, in tabs (Ctrl+1)"
+                disabled="@(!has)" @onclick="Tabs"><Icon Path="@Icons.Tabs" Size="15" />Tabs</button>
+        <button type="button" class="@(grid ? "on" : "")" aria-pressed="@grid" title="All plots side by side (Ctrl+2)"
+                disabled="@(!has)" @onclick="Grid"><Icon Path="@Icons.Grid" Size="15" />Grid</button>
+    </div>
+    <span class="tb-sep" aria-hidden="true"></span>
+    <button type="button" class="tb-btn hv" aria-pressed="@linked" disabled="@(!has)" @onclick="Cmd.ToggleLink"
+            title="Cross-filter: click a category or legend entry to filter the other plots of the dataset (Ctrl+L)">
+        <span class="switch @(linked ? "on" : "")"><span></span></span>Link plots
+    </button>
+    @if (State.Cross is { } c)
+    {
+        <span class="chip">
+            <span>Linked: @c.Field = @c.Value</span>
+            <button type="button" aria-label="Clear the linked filter" title="Clear the linked filter" @onclick="Cmd.ClearCross">
+                <Icon Path="@Icons.Close" Size="12" Stroke="1.8" />
+            </button>
+        </span>
+    }
+    <div class="grow"></div>
+    <button type="button" class="tb-btn primary hv" disabled="@(!Cmd.HasPlot)" title="Export the active plot, all plots, or a report (Ctrl+E)"
+            @onclick="ExportPlot">
+        <Icon Path="@Icons.Export" Stroke="1.5" />Export…
+    </button>
+</div>
+
+@code {
+    [Parameter] public int Tick { get; set; }
+
+    private Task ExportPlot() => Cmd.Export("plot");
+
+    private void Tabs() => Cmd.SetLayout("tabs");
+
+    private void Grid() => Cmd.SetLayout("grid");
+}

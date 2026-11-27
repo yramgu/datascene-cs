@@ -1,0 +1,215 @@
+@implements IDisposable
+@inject ProjectState State
+@inject UiState Ui
+@inject Dialogs DialogService
+@inject AppCommands Cmd
+@inject INativeHost Host
+@inject DragService Drag
+@inject PlotEngine Engine
+@inject UserPrefs Prefs
+@inject IJSRuntime JS
+
+<div class="shell @(Ui.Dragging is not null || Drag.DraggingTab is not null ? "dragging" : "")">
+    <MenuBar Menus="BuildMenus()" Tick="tick" />
+    <Toolbar Tick="tick" />
+    <div class="body">
+        @if (ShowData)
+        {
+            <DataPanel Tick="tick" />
+        }
+        <PlotArea Tick="tick" />
+        @if (ShowSettings)
+        {
+            <PlotSettings Tick="tick" />
+        }
+    </div>
+    <StatusBar Tick="tick" />
+    <SourceDialog />
+    <ExportDialog />
+    <CalcDialog />
+    <DialogHost />
+</div>
+
+@code {
+    private int tick;
+    private Timer? autosaveTimer;
+    private DotNetObjectReference<Main>? self;
+    private Dictionary<string, Func<Task>> keys = new();
+
+    private bool ShowData { get; set; } = true;
+    private bool ShowSettings { get; set; } = true;
+
+    protected override void OnInitialized()
+    {
+        State.ProjectLoaded += Changed;
+        State.DatasetsChanged += Changed;
+        State.PlotsChanged += Changed;
+        State.CrossChanged += Changed;
+        State.ActivePlotChanged += ChangedWith;
+        State.LayoutChanged += ChangedWith;
+        State.SpecChanged += ChangedWith;
+        State.LinkedChanged += ChangedWith;
+        State.DirtyChanged += ChangedWith;
+        State.Undo.Changed += Changed;
+        Ui.Changed += Changed;
+        Host.CloseRequested = () => InvokeAsync(Cmd.CloseWindow);
+        State.NewPlotStyle = Prefs.DefaultStyle;
+        if (!AppStartup.Args.Automated)
+        {
+            autosaveTimer = new Timer(_ => InvokeAsync(Cmd.AutosaveNow), null, Autosave.Interval, Autosave.Interval);
+        }
+        keys = new()
+        {
+            ["Ctrl+N"] = Cmd.NewProject, ["Ctrl+O"] = Cmd.OpenProject, ["Ctrl+S"] = () => Cmd.Save(),
+            ["Ctrl+Shift+S"] = () => Cmd.SaveAs(), ["Ctrl+Z"] = Sync(Cmd.Undo), ["Ctrl+Y"] = Sync(Cmd.Redo),
+            ["Ctrl+Shift+Z"] = Sync(Cmd.Redo), ["Ctrl+T"] = Sync(Cmd.NewPlot), ["Ctrl+D"] = Sync(Cmd.DuplicatePlot),
+            ["F2"] = () => Cmd.RenamePlot(), ["Ctrl+L"] = Sync(Cmd.ToggleLink), ["Ctrl+1"] = Sync(() => Cmd.SetLayout("tabs")),
+            ["Ctrl+2"] = Sync(() => Cmd.SetLayout("grid")), ["F5"] = Sync(Cmd.ReloadSources), ["Ctrl+E"] = () => Cmd.Export("plot"), ["Ctrl+Shift+E"] = () => Cmd.Export("all"),
+            ["Ctrl+Shift+C"] = Cmd.CopyPlotImage, ["Ctrl+Shift+T"] = Sync(ToggleTable), ["Escape"] = Sync(Escape),
+        };
+    }
+
+    private static Func<Task> Sync(Action a) => () =>
+    {
+        a();
+        return Task.CompletedTask;
+    };
+
+    private void Changed() => InvokeAsync(() =>
+    {
+        tick++;
+        Cmd.UpdateTitle();
+        StateHasChanged();
+    });
+
+    private void ChangedWith<T>(T _) => Changed();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Timings.Mark("blazor_rendered");
+        self = DotNetObjectReference.Create(this);
+        Engine.Js = JS;
+        await JS.InvokeVoidAsync("ds.keys", self, keys.Keys.ToArray());
+        await JS.InvokeVoidAsync("ds.drag", self);
+        await LoadInitialProject();
+    }
+
+    /// <summary>
+    /// The project named on the command line; otherwise an empty project (the automated runs, --benchmark and
+    /// --export-test, use the demo so there is something to draw).
+    /// </summary>
+    private async Task LoadInitialProject()
+    {
+        if (State.Session is not null) return;  // the page was reloaded: keep the open project
+        var args = AppStartup.Args;
+        var path = args.Project ?? (args.Automated ? AppPaths.DemoProject : null);
+        if (path is null || !await Cmd.OpenPath(path, quiet: args.Automated))
+        {
+            State.New();
+            if (!args.Automated) _ = Cmd.OfferRestore(null);  // unsaved untitled work from last time
+        }
+        Timings.Mark("data_loaded");
+        if (args.Plot is { } plot && State.Spec(plot) is not null) State.SetActive(plot);
+    }
+
+    [JSInvokable]
+    public Task OnKey(string combo) => keys.TryGetValue(combo, out var run) ? run() : Task.CompletedTask;
+
+    [JSInvokable]
+    public void OnDragField(string dataset, string field) => Drag.StartField(dataset, field);
+
+    [JSInvokable]
+    public void OnDragTab(int index) => Drag.StartTab(index);
+
+    [JSInvokable]
+    public void OnDrop(string? target) => Drag.Drop(target);
+
+    private void ToggleTable() => Ui.SetTableCollapsed(!Ui.TableCollapsed);
+
+    private void Escape()
+    {
+        if (DialogService.Current is not null) DialogService.Finish("");
+        else if (Ui.ChartPickerOpen)
+        {
+            Ui.ChartPickerOpen = false;
+            Ui.Refresh();
+        }
+        else if (Ui.OpenMenu is not null)
+        {
+            Ui.OpenMenu = null;
+            Ui.Refresh();
+        }
+    }
+
+    private List<MenuBar.Menu> BuildMenus()
+    {
+        var has = Cmd.HasProject;
+        var undo = State.Undo;
+        MenuBar.Item I(string label, string? key, Func<Task> run, bool enabled = true, bool? check = null) =>
+            new(label, key, run, enabled, check, null);
+        return
+        [
+            new("File", [
+                I("New project", "Ctrl+N", Cmd.NewProject), I("Open project…", "Ctrl+O", Cmd.OpenProject),
+                new("Open recent", null, null, true, null, null, RecentMenu()), I("Open demo project", null, Cmd.OpenDemo), null,
+                I("Save", "Ctrl+S", () => Cmd.Save(), has), I("Save as…", "Ctrl+Shift+S", () => Cmd.SaveAs(), has), null,
+                I("Add data source…", null, Cmd.AddSource), null,
+                I("Export plot…", "Ctrl+E", () => Cmd.Export("plot"), Cmd.HasPlot),
+                I("Export all plots / report…", "Ctrl+Shift+E", () => Cmd.Export("all"), Cmd.HasPlot), null,
+                I("Exit", null, Cmd.CloseWindow),
+            ]),
+            new("Edit", [
+                I(undo.CanUndo ? $"Undo {undo.UndoText}" : "Undo", "Ctrl+Z", Sync(Cmd.Undo), undo.CanUndo),
+                I(undo.CanRedo ? $"Redo {undo.RedoText}" : "Redo", "Ctrl+Y", Sync(Cmd.Redo), undo.CanRedo), null,
+                I("Copy plot as image", "Ctrl+Shift+C", Cmd.CopyPlotImage, Cmd.HasPlot), null,
+                I("Undo history…", null, Cmd.UndoHistory, has),
+            ]),
+            new("View", [
+                I("Tabs layout", "Ctrl+1", Sync(() => Cmd.SetLayout("tabs")), has, has && State.Project.Layout == "tabs"),
+                I("Grid layout", "Ctrl+2", Sync(() => Cmd.SetLayout("grid")), has, has && State.Project.Layout == "grid"), null,
+                I("Show or hide the table panel", "Ctrl+Shift+T", Sync(ToggleTable), has, has && !Ui.TableCollapsed),
+                I("Data panel", null, Sync(() => ShowData = !ShowData), true, ShowData),
+                I("Plot settings", null, Sync(() => ShowSettings = !ShowSettings), true, ShowSettings),
+            ]),
+            new("Data", [
+                I("Add data source…", null, Cmd.AddSource), I("Add calculated field…", null, () => Cmd.AddCalcField(), Cmd.HasData), null,
+                I("Reload all sources", "F5", Sync(Cmd.ReloadSources), Cmd.HasData),
+            ]),
+            new("Plot", [
+                I("New plot", "Ctrl+T", Sync(Cmd.NewPlot), Cmd.HasData), I("Duplicate plot", "Ctrl+D", Sync(Cmd.DuplicatePlot), Cmd.HasPlot),
+                I("Rename plot…", "F2", () => Cmd.RenamePlot(), Cmd.HasPlot), I("Delete plot", null, () => Cmd.DeletePlot(), Cmd.HasPlot), null,
+                I("Link plots (cross-filter)", "Ctrl+L", Sync(Cmd.ToggleLink), has, has && State.Project.Linked),
+            ]),
+            new("Help", [I("About DataScene", null, Cmd.About)]),
+        ];
+    }
+
+    /// <summary>File › Open recent: the last projects, most recent first, and Clear list.</summary>
+    private List<MenuBar.Item?> RecentMenu()
+    {
+        var recent = Prefs.RecentFiles();
+        if (recent.Count == 0) return [new("(none yet)", null, null, false, null, null)];
+        var items = recent.Select(p => (MenuBar.Item?)new MenuBar.Item(p, null, () => Cmd.OpenRecent(p), true, null, p)).ToList();
+        items.Add(null);
+        items.Add(new("Clear list", null, Sync(() => Prefs.ClearRecent()), true, null, null));
+        return items;
+    }
+
+    public void Dispose()
+    {
+        autosaveTimer?.Dispose();
+        State.ProjectLoaded -= Changed;
+        State.DatasetsChanged -= Changed;
+        State.PlotsChanged -= Changed;
+        State.CrossChanged -= Changed;
+        State.ActivePlotChanged -= ChangedWith;
+        State.LayoutChanged -= ChangedWith;
+        State.SpecChanged -= ChangedWith;
+        State.LinkedChanged -= ChangedWith;
+        State.DirtyChanged -= ChangedWith;
+        State.Undo.Changed -= Changed;
+        Ui.Changed -= Changed;
+        self?.Dispose();
+    }
+}

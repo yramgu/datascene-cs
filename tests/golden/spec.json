@@ -1,0 +1,724 @@
+{
+ "errors": {
+  "not_object": "a project must be a JSON object",
+  "no_version": "unsupported project version None (this app reads version 1)",
+  "version_2": "unsupported project version 2 (this app reads version 1)",
+  "version_text": "unsupported project version '1' (this app reads version 1)",
+  "bad_layout": "unknown layout 'stack' (expected one of tabs, grid)",
+  "unknown_dataset": "plot 'p1' uses unknown dataset 'zz'",
+  "dup_datasets": "duplicate dataset ids: ['d']",
+  "dup_plots": "duplicate plot ids: ['p1']",
+  "datasets_not_list": "datasets must be a list",
+  "plot_not_object": "plot must be an object, got str",
+  "plot_missing_keys": "plot is missing id, dataset",
+  "plot_empty_id": "plot id must be a non-empty string",
+  "plot_bad_chart": "unknown chart type 'pie' (expected one of scatter, bar, contour, line, box, heatmap)",
+  "plot_bad_agg": "unknown aggregation 'avg' (expected one of mean, median, sum, min, max, count)",
+  "plot_x_number": "x must be a string",
+  "plot_filters_not_list": "filters must be a list",
+  "filter_bad_kind": "unknown filter kind 'regex' (expected one of values, range, text)",
+  "filter_missing_kind": "filter is missing kind",
+  "filter_values_not_list": "filter values must be a list",
+  "style_unknown_key": "unknown style keys: ['colour']",
+  "style_bad_legend": "unknown legend position 'left' (expected one of auto, top, right, bottom)",
+  "style_font_float": "font size must be a whole number from 8 to 24, got 12.0",
+  "style_font_big": "font size must be a whole number from 8 to 24, got 30",
+  "style_not_object": "style must be an object",
+  "style_bad_colormap": "unknown color map 'magma' (expected one of blues, viridis, hot_r, jet, rdbu_r)",
+  "style_colormap_number": "unknown color map 3 (expected one of blues, viridis, hot_r, jet, rdbu_r)",
+  "ds_bad_kind": "unknown dataset kind 'xlsx' (expected one of csv, sqlite)",
+  "ds_missing_path": "dataset is missing path",
+  "ds_sqlite_both": "dataset 'd': a SQLite dataset needs exactly one of 'table' or 'sql'",
+  "ds_sqlite_neither": "dataset 'd': a SQLite dataset needs exactly one of 'table' or 'sql'",
+  "ds_bad_column_type": "unknown column type of 'a' 'int' (expected one of number, category, date, text)",
+  "ds_csv_unknown_key": "unknown csv options keys: ['sep']",
+  "ds_dup_calc": "dataset 'd': calculated field names must be unique",
+  "ds_calc_missing_expr": "calculated field is missing expr",
+  "ds_category_order_not_list": "category order must be a list",
+  "ds_filters_not_list": "dataset filters must be a list",
+  "active_plot_number": "active_plot must be a string",
+  "plot_hover_not_list": "hover must be a list",
+  "plot_hover_empty_name": "hover field must be a non-empty string",
+  "plot_hover_number": "hover field must be a non-empty string"
+ },
+ "roundtrip": {
+  "minimal": {
+   "input": {
+    "version": 1
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [],
+    "dataset_filters": {},
+    "plots": [],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  },
+  "defaults": {
+   "input": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "kind": "csv",
+      "path": "x.csv"
+     }
+    ],
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d"
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "x.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": null,
+       "decimal": ".",
+       "encoding": "utf-8",
+       "header": true,
+       "column_types": {}
+      },
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {},
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "title": "",
+      "chart": "scatter",
+      "x": null,
+      "y": null,
+      "agg": "mean",
+      "color": null,
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": true,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": false,
+       "font_size": 12,
+       "legend_pos": "auto",
+       "gridlines": true
+      }
+     }
+    ],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  },
+  "full": {
+   "input": {
+    "version": 1,
+    "layout": "grid",
+    "active_plot": "p2",
+    "linked": true,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "",
+      "kind": "csv",
+      "path": "a/b.csv",
+      "csv": {
+       "delimiter": ";",
+       "decimal": ",",
+       "encoding": "latin-1",
+       "header": false,
+       "column_types": {
+        "x": "date"
+       }
+      },
+      "category_orders": {
+       "c": [
+        "Low",
+        "High"
+       ]
+      },
+      "calculated": [
+       {
+        "name": "k",
+        "expr": "x * 2"
+       }
+      ]
+     },
+     {
+      "id": "s",
+      "kind": "sqlite",
+      "path": "/abs/db.sqlite",
+      "sql": "SELECT 1"
+     }
+    ],
+    "dataset_filters": {
+     "d": [
+      {
+       "field": "x",
+       "kind": "range",
+       "min": 1,
+       "max": 2.5
+      },
+      {
+       "field": "c",
+       "kind": "text",
+       "text": "lo",
+       "values": [
+        "ignored"
+       ]
+      }
+     ]
+    },
+    "plots": [
+     {
+      "id": "p2",
+      "dataset": "d",
+      "title": "T",
+      "chart": "heatmap",
+      "x": "x",
+      "y": "",
+      "agg": "count",
+      "color": null,
+      "facet": "c",
+      "hidden": [
+       "a",
+       1
+      ],
+      "filters": [
+       {
+        "field": "c",
+        "kind": "values",
+        "values": [
+         1,
+         "Low",
+         2.5
+        ]
+       }
+      ],
+      "style": {
+       "legend_pos": "bottom",
+       "font_size": 14,
+       "log_y": true
+      }
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "a/b.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": ";",
+       "decimal": ",",
+       "encoding": "latin-1",
+       "header": false,
+       "column_types": {
+        "x": "date"
+       }
+      },
+      "category_orders": {
+       "c": [
+        "Low",
+        "High"
+       ]
+      },
+      "calculated": [
+       {
+        "name": "k",
+        "expr": "x * 2"
+       }
+      ]
+     },
+     {
+      "id": "s",
+      "name": "s",
+      "kind": "sqlite",
+      "path": "/abs/db.sqlite",
+      "table": null,
+      "sql": "SELECT 1",
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {
+     "d": [
+      {
+       "field": "x",
+       "kind": "range",
+       "min": 1,
+       "max": 2.5
+      },
+      {
+       "field": "c",
+       "kind": "text",
+       "text": "lo"
+      }
+     ]
+    },
+    "plots": [
+     {
+      "id": "p2",
+      "dataset": "d",
+      "title": "T",
+      "chart": "heatmap",
+      "x": "x",
+      "y": null,
+      "agg": "count",
+      "color": null,
+      "facet": "c",
+      "filters": [
+       {
+        "field": "c",
+        "kind": "values",
+        "values": [
+         "1",
+         "Low",
+         "2.5"
+        ]
+       }
+      ],
+      "hidden": [
+       "a",
+       "1"
+      ],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": true,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": true,
+       "font_size": 14,
+       "legend_pos": "bottom",
+       "gridlines": true
+      }
+     }
+    ],
+    "layout": "grid",
+    "active_plot": "p2",
+    "linked": true
+   }
+  },
+  "legacy_style": {
+   "input": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "kind": "csv",
+      "path": "x.csv"
+     }
+    ],
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "style": {
+       "markers": false
+      }
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "x.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": null,
+       "decimal": ".",
+       "encoding": "utf-8",
+       "header": true,
+       "column_types": {}
+      },
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {},
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "title": "",
+      "chart": "scatter",
+      "x": null,
+      "y": null,
+      "agg": "mean",
+      "color": null,
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": false,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": false,
+       "font_size": 12,
+       "legend_pos": "auto",
+       "gridlines": true
+      }
+     }
+    ],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  },
+  "hover": {
+   "input": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "kind": "csv",
+      "path": "x.csv"
+     }
+    ],
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "hover": [
+       "b",
+       "a"
+      ]
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "x.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": null,
+       "decimal": ".",
+       "encoding": "utf-8",
+       "header": true,
+       "column_types": {}
+      },
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {},
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "title": "",
+      "chart": "scatter",
+      "x": null,
+      "y": null,
+      "agg": "mean",
+      "color": null,
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "hover": [
+       "b",
+       "a"
+      ],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": true,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": false,
+       "font_size": 12,
+       "legend_pos": "auto",
+       "gridlines": true
+      }
+     }
+    ],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  },
+  "hover_empty": {
+   "input": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "kind": "csv",
+      "path": "x.csv"
+     }
+    ],
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "hover": []
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "x.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": null,
+       "decimal": ".",
+       "encoding": "utf-8",
+       "header": true,
+       "column_types": {}
+      },
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {},
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "title": "",
+      "chart": "scatter",
+      "x": null,
+      "y": null,
+      "agg": "mean",
+      "color": null,
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": true,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": false,
+       "font_size": 12,
+       "legend_pos": "auto",
+       "gridlines": true
+      }
+     }
+    ],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  },
+  "colormap": {
+   "input": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "kind": "csv",
+      "path": "x.csv"
+     }
+    ],
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "style": {
+       "colormap": "hot_r"
+      }
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "x.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": null,
+       "decimal": ".",
+       "encoding": "utf-8",
+       "header": true,
+       "column_types": {}
+      },
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {},
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "title": "",
+      "chart": "scatter",
+      "x": null,
+      "y": null,
+      "agg": "mean",
+      "color": null,
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": true,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": false,
+       "font_size": 12,
+       "legend_pos": "auto",
+       "gridlines": true,
+       "colormap": "hot_r"
+      }
+     }
+    ],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  },
+  "colormap_default": {
+   "input": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "kind": "csv",
+      "path": "x.csv"
+     }
+    ],
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "style": {
+       "colormap": "blues"
+      }
+     }
+    ]
+   },
+   "to_dict": {
+    "version": 1,
+    "datasets": [
+     {
+      "id": "d",
+      "name": "d",
+      "kind": "csv",
+      "path": "x.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+       "delimiter": null,
+       "decimal": ".",
+       "encoding": "utf-8",
+       "header": true,
+       "column_types": {}
+      },
+      "category_orders": {}
+     }
+    ],
+    "dataset_filters": {},
+    "plots": [
+     {
+      "id": "p1",
+      "dataset": "d",
+      "title": "",
+      "chart": "scatter",
+      "x": null,
+      "y": null,
+      "agg": "mean",
+      "color": null,
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+       "x_title": null,
+       "y_title": null,
+       "show_legend": true,
+       "markers": true,
+       "connect_points": false,
+       "y_from_zero": false,
+       "log_y": false,
+       "font_size": 12,
+       "legend_pos": "auto",
+       "gridlines": true
+      }
+     }
+    ],
+    "layout": "tabs",
+    "active_plot": null,
+    "linked": false
+   }
+  }
+ },
+ "style_template": {
+  "show_legend": true,
+  "markers": true,
+  "connect_points": false,
+  "y_from_zero": false,
+  "log_y": false,
+  "font_size": 14,
+  "legend_pos": "auto",
+  "gridlines": true
+ },
+ "style_template_colormap": {
+  "show_legend": true,
+  "markers": true,
+  "connect_points": false,
+  "y_from_zero": false,
+  "log_y": false,
+  "font_size": 12,
+  "legend_pos": "auto",
+  "gridlines": true
+ },
+ "new_id": {
+  "plots": [
+   "p1",
+   "p3"
+  ],
+  "datasets": [
+   "p2"
+  ],
+  "result": "p4"
+ }
+}

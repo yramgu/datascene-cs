@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "datasets": [
+    {
+      "id": "lab",
+      "name": "lab_results.sqlite › rf_measurements",
+      "kind": "sqlite",
+      "path": "lab_results.sqlite",
+      "table": "rf_measurements",
+      "sql": null,
+      "category_orders": {
+        "channel": [
+          "Low",
+          "Mid",
+          "High"
+        ],
+        "result": [
+          "PASS",
+          "FAIL"
+        ]
+      }
+    },
+    {
+      "id": "csv",
+      "name": "rf_measurements.csv",
+      "kind": "csv",
+      "path": "rf_measurements.csv",
+      "table": null,
+      "sql": null,
+      "csv": {
+        "delimiter": null,
+        "decimal": ".",
+        "encoding": "utf-8",
+        "header": true,
+        "column_types": {}
+      },
+      "category_orders": {
+        "channel": [
+          "Low",
+          "Mid",
+          "High"
+        ],
+        "result": [
+          "PASS",
+          "FAIL"
+        ]
+      }
+    }
+  ],
+  "dataset_filters": {
+    "lab": [
+      {
+        "field": "board_id",
+        "kind": "values",
+        "values": [
+          "B01",
+          "B02",
+          "B03",
+          "B04",
+          "B05"
+        ]
+      }
+    ]
+  },
+  "plots": [
+    {
+      "id": "p1",
+      "dataset": "lab",
+      "title": "Tx power vs temperature",
+      "chart": "line",
+      "x": "temp_C",
+      "y": "tx_power_dBm",
+      "agg": "mean",
+      "color": "band",
+      "facet": null,
+      "filters": [
+        {
+          "field": "channel",
+          "kind": "values",
+          "values": [
+            "Mid"
+          ]
+        }
+      ],
+      "hidden": [],
+      "style": {
+        "x_title": null,
+        "y_title": null,
+        "show_legend": true,
+        "markers": true,
+        "y_from_zero": false,
+        "log_y": false
+      }
+    },
+    {
+      "id": "p2",
+      "dataset": "lab",
+      "title": "Supply current by band",
+      "chart": "bar",
+      "x": "band",
+      "y": "current_mA",
+      "agg": "mean",
+      "color": "vbat_V",
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+        "x_title": null,
+        "y_title": null,
+        "show_legend": true,
+        "markers": true,
+        "y_from_zero": true,
+        "log_y": false
+      }
+    },
+    {
+      "id": "p3",
+      "dataset": "lab",
+      "title": "EVM spread per band",
+      "chart": "box",
+      "x": "band",
+      "y": "evm_pct",
+      "agg": "mean",
+      "color": "temp_C",
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+        "x_title": null,
+        "y_title": null,
+        "show_legend": true,
+        "markers": true,
+        "y_from_zero": false,
+        "log_y": false
+      }
+    },
+    {
+      "id": "p4",
+      "dataset": "csv",
+      "title": "Tx power vs current (CSV source)",
+      "chart": "scatter",
+      "x": "current_mA",
+      "y": "tx_power_dBm",
+      "agg": "mean",
+      "color": "temp_C",
+      "facet": null,
+      "filters": [],
+      "hidden": [],
+      "style": {
+        "x_title": null,
+        "y_title": null,
+        "show_legend": true,
+        "markers": true,
+        "y_from_zero": false,
+        "log_y": false
+      }
+    },
+    {
+      "id": "p5",
+      "dataset": "csv",
+      "title": "FAIL count by board and band",
+      "chart": "heatmap",
+      "x": "band",
+      "y": "tx_power_dBm",
+      "agg": "count",
+      "color": "board_id",
+      "facet": null,
+      "filters": [
+        {
+          "field": "result",
+          "kind": "values",
+          "values": [
+            "FAIL"
+          ]
+        }
+      ],
+      "hidden": [],
+      "style": {
+        "x_title": null,
+        "y_title": null,
+        "show_legend": true,
+        "markers": true,
+        "y_from_zero": false,
+        "log_y": false
+      }
+    }
+  ],
+  "layout": "tabs",
+  "active_plot": "p1",
+  "linked": false
+}

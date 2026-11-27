@@ -1,0 +1,229 @@
+@using DataScene.Core.Export
+@implements IDisposable
+@inject Modal<string, ExportRequest> Modal
+@inject ProjectState State
+@inject UserPrefs Prefs
+@inject INativeHost Host
+
+@if (Modal.IsOpen && State.Spec() is { } spec)
+{
+    <div class="overlay"></div>
+    <div class="dialog" style="width: min(560px, calc(100% - 32px))" role="dialog" aria-modal="true" aria-labelledby="exp-title">
+        <div class="dh">
+            <h2 id="exp-title">Export</h2>
+            <div class="grow"></div>
+            <button type="button" class="icon-btn" aria-label="Close" @onclick="Cancel"><Icon Path="@Icons.Close" Size="13" Stroke="1.8" /></button>
+        </div>
+        <div class="db exp">
+            <fieldset>
+                <legend>What to export</legend>
+                @foreach (var (key, label, sub) in Scopes(spec))
+                {
+                    <label class="scope-card @(scope == key ? "on" : "")">
+                        <input type="radio" name="exp-scope" checked="@(scope == key)" @onchange="() => SetScope(key)" />
+                        <span><b>@label</b><span class="sub">@sub</span></span>
+                    </label>
+                }
+            </fieldset>
+            <div>
+                <div class="legend">Format</div>
+                <div class="fmts">
+                    @foreach (var f in Formats)
+                    {
+                        var off = scope == "report" && f != "html";
+                        <button type="button" class="@(Fmt == f ? "on" : "")" disabled="@off" aria-pressed="@(Fmt == f)" @onclick="() => SetFormat(f)">@f.ToUpperInvariant()</button>
+                    }
+                </div>
+            </div>
+            <div class="sizes">
+                <div class="stack">
+                    <label class="lbl" for="exp-w">Width (px)</label>
+                    <input id="exp-w" type="number" min="200" max="8000" step="50" value="@width" @onchange="e => { width = Clamp(e.Value, 200, width); Suggest(); }" />
+                </div>
+                <span class="x">×</span>
+                <div class="stack">
+                    <label class="lbl" for="exp-h">Height (px)</label>
+                    <input id="exp-h" type="number" min="150" max="8000" step="50" value="@height" @onchange="e => { height = Clamp(e.Value, 150, height); Suggest(); }" />
+                </div>
+                @if (Fmt == "png")
+                {
+                    <div class="stack">
+                        <label class="lbl" for="exp-scale">Scale</label>
+                        <select id="exp-scale" @onchange="e => scale = int.Parse((string)e.Value!, CultureInfo.InvariantCulture)">
+                            @foreach (var s in new[] { 1, 2, 3 })
+                            {
+                                <option value="@s" selected="@(s == scale)">@(s)×</option>
+                            }
+                        </select>
+                    </div>
+                }
+                <div class="hint">@SizeNote</div>
+            </div>
+            @if (Fmt == "html")
+            {
+                <fieldset>
+                    <legend>plotly.js library</legend>
+                    <label class="check top"><input type="radio" name="exp-js" checked="@(plotlyJs == "embed")" @onchange="() => plotlyJs = EmbedJs" />
+                        <span>Embed in the file<span class="sub">Works offline · adds about 3.5 MB per file</span></span></label>
+                    <label class="check top"><input type="radio" name="exp-js" checked="@(plotlyJs == "cdn")" @onchange="() => plotlyJs = CdnJs" />
+                        <span>Load from CDN<span class="sub">Small file · needs internet access to view</span></span></label>
+                </fieldset>
+                @if (scope == "report")
+                {
+                    <label class="check"><input type="checkbox" checked="@tables" @onchange="e => tables = (bool)e.Value!" /><span>Add each plot’s pivot table under it</span></label>
+                    <div class="stack">
+                        <label class="lbl" for="exp-title-in">Report title</label>
+                        <input id="exp-title-in" type="text" placeholder="Shown at the top of the report" value="@title" @onchange="e => { title = (string?)e.Value ?? string.Empty; Suggest(); }" />
+                    </div>
+                }
+            }
+            <div class="stack">
+                <label class="lbl" for="exp-path">@(scope == "all" ? "Folder" : "Save to")</label>
+                <div class="pathrow">
+                    <input id="exp-path" type="text" value="@target" @onchange="SetTarget" />
+                    <button type="button" class="btn hv" @onclick="Browse">Browse…</button>
+                </div>
+                @if (scope == "all")
+                {
+                    <div class="hint">One file per plot, named &lt;id&gt;_&lt;title&gt;.&lt;ext&gt;. Files with the same name are replaced.</div>
+                }
+            </div>
+        </div>
+        <div class="df">
+            <button type="button" class="btn hv" @onclick="Cancel">Cancel</button>
+            <button type="button" class="btn primary hv" disabled="@(target.Trim().Length == 0)" @onclick="Accept">Export</button>
+        </div>
+    </div>
+}
+
+@code {
+    private const string EmbedJs = "embed", CdnJs = "cdn";
+    private static readonly string[] Formats = ["png", "svg", "pdf", "html"];
+
+    private string scope = "plot", format = "svg", plotlyJs = EmbedJs, title = "Report", target = "";
+    private int width = 1200, height = 600, scale = 2;
+    private bool tables = true, targetEdited;
+
+    /// <summary>A report is always HTML.</summary>
+    private string Fmt => scope == "report" ? "html" : format;
+
+    private string SizeNote => Fmt switch
+    {
+        "png" => $"Output: {width * scale:N0} × {height * scale:N0} pixels (size × scale)",
+        "html" => "Interactive: the size is the starting size, and the plot resizes with the page",
+        _ => "Vector output: the size sets the proportions and the text scale",
+    };
+
+    private IEnumerable<(string, string, string)> Scopes(PlotSpec spec)
+    {
+        var n = State.Project.Plots.Count;
+        yield return ("plot", "Active plot", spec.Title.Length > 0 ? spec.Title : spec.Id);
+        yield return ("all", "All plots", $"{n} separate file{(n == 1 ? "" : "s")}, one per plot");
+        yield return ("report", "Report", "All plots on one interactive HTML page, ready to embed or share");
+    }
+
+    protected override void OnInitialized() => Modal.Changed += Opened;
+
+    private void Opened() => InvokeAsync(() =>
+    {
+        if (Modal.IsOpen) Load(Modal.Args ?? "plot");
+        StateHasChanged();
+    });
+
+    /// <summary>The last options used (settings), the scope asked for, and a suggested file or folder.</summary>
+    private void Load(string requested)
+    {
+        width = Prefs.GetInt("export_width", 1200);
+        height = Prefs.GetInt("export_height", 600);
+        scale = Prefs.GetInt("export_scale", 2);
+        plotlyJs = Prefs.GetString("export_plotlyjs", EmbedJs) == CdnJs ? CdnJs : EmbedJs;
+        tables = Prefs.GetBool("export_tables", true);
+        format = Prefs.GetString("export_format", "svg") is var f && Formats.Contains(f) ? f : "svg";
+        title = State.Path is { } p ? Path.GetFileNameWithoutExtension(p) : "Report";
+        scope = requested;
+        targetEdited = false;
+        Suggest();
+    }
+
+    private string DefaultDir() =>
+        Prefs.GetString("export_dir", "") is { Length: > 0 } d && Directory.Exists(d) ? d : AppPaths.Documents;
+
+    /// <summary>A file or folder name from the plot or project; once the user typed one, only the extension follows.</summary>
+    private void Suggest()
+    {
+        if (targetEdited)
+        {
+            if (scope != "all" && Path.HasExtension(target) && Path.GetExtension(target) != $".{Fmt}")
+                target = Path.ChangeExtension(target, Fmt);
+            return;
+        }
+        var dir = DefaultDir();
+        var spec = State.Spec()!;
+        target = scope switch
+        {
+            "all" => Path.Combine(dir, State.Path is { } p ? HtmlExport.Slug(Path.GetFileNameWithoutExtension(p)) + "_plots" : "plots"),
+            "report" => Path.Combine(dir, $"{HtmlExport.Slug(title.Length > 0 ? title : "report")}.html"),
+            _ => Path.Combine(dir, $"{HtmlExport.Slug(spec.Title.Length > 0 ? spec.Title : spec.Id)}.{Fmt}"),
+        };
+    }
+
+    private void SetScope(string s)
+    {
+        scope = s;
+        Suggest();
+    }
+
+    private void SetFormat(string f)
+    {
+        format = f;
+        Suggest();
+    }
+
+    private static int Clamp(object? value, int min, int fallback) =>
+        int.TryParse(value as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, min, 8000) : fallback;
+
+    private void SetTarget(ChangeEventArgs e)
+    {
+        target = (string?)e.Value ?? "";
+        targetEdited = true;
+    }
+
+    private void Browse()
+    {
+        string? path;
+        if (scope == "all")
+        {
+            path = Host.AskFolder("Export to folder", Directory.Exists(target) ? target : DefaultDir());
+        }
+        else
+        {
+            var f = Fmt;
+            path = Host.AskSaveFile("Export to file", $"{f.ToUpperInvariant()} files (*.{f})|*.{f}", Path.GetFileName(target),
+                                    Path.GetDirectoryName(target) is { Length: > 0 } d && Directory.Exists(d) ? d : DefaultDir());
+        }
+        if (path is null) return;
+        target = path;
+        targetEdited = true;
+    }
+
+    private void Accept()
+    {
+        var t = target.Trim();
+        if (t.Length == 0) return;
+        if (scope != "all" && !string.Equals(Path.GetExtension(t), $".{Fmt}", StringComparison.OrdinalIgnoreCase)) t = Path.ChangeExtension(t, Fmt);
+        var req = new ExportRequest(scope, Fmt, Path.GetFullPath(t), width, height, scale, plotlyJs, tables,
+                                    title.Trim().Length > 0 ? title.Trim() : "Report");
+        Prefs.Put("export_width", req.Width);
+        Prefs.Put("export_height", req.Height);
+        Prefs.Put("export_scale", req.Scale);
+        Prefs.Put("export_plotlyjs", req.PlotlyJs);
+        Prefs.Put("export_tables", req.Tables);
+        if (scope != "report") Prefs.Put("export_format", req.Format);
+        Prefs.Put("export_dir", Path.GetDirectoryName(req.Target));
+        Modal.Close(req);
+    }
+
+    private void Cancel() => Modal.Close(null);
+
+    public void Dispose() => Modal.Changed -= Opened;
+}

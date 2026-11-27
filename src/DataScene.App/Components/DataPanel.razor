@@ -1,0 +1,207 @@
+@inject ProjectState State
+@inject UiState Ui
+@inject AppCommands Cmd
+
+<div class="data-panel">
+    <div class="data-head">
+        <h2 class="panel-title">Data</h2>
+        <button type="button" class="icon-btn" aria-label="Add data source" title="Add data source…" @onclick="Cmd.AddSource">
+            <Icon Path="@Icons.Plus" Stroke="1.5" />
+        </button>
+    </div>
+    <div class="sources">
+        @if (State.Session is not null)
+        {
+            var spec = State.Spec();
+            var uses = Uses(spec);
+            foreach (var r in State.Project.Datasets)
+            {
+                var (schema, error) = State.Schema(r.Id);
+                var open = IsOpen(r.Id, spec, error);
+                <div>
+                    <button type="button" class="src-row" aria-expanded="@(open ? "true" : "false")"
+                            title="@($"{r.Name}\n{r.Path}{(r.Table is not null ? $"\ntable: {r.Table}" : r.Sql is not null ? "\nquery" : "")}\nRight-click: add a calculated field, reload, remove")"
+                            @onclick="() => Toggle(r.Id, open)" @oncontextmenu="e => ShowMenu(e, r.Id)" @oncontextmenu:preventDefault>
+                        <span class="chev @(open ? "open" : "")"><Icon Path="@Icons.Chevron" Size="14" Stroke="1.6" Color="#52514e" /></span>
+                        <Icon Path="@(r.Kind == "csv" ? Icons.File : Icons.Db)" Stroke="1.3" Color="#52514e" />
+                        <span class="name">@r.Name</span>
+                        <span class="kind">@(r.Kind == "csv" ? "CSV" : "SQLite")</span>
+                    </button>
+                    @if (open)
+                    {
+                        if (error is not null)
+                        {
+                            <div class="fr err" title="@error"><span class="badge">!</span><span class="fname">Cannot read: @error</span></div>
+                        }
+                        if (schema is not null)
+                        {
+                            var ds = State.Session.Dataset(r.Id);
+                            var nCalc = r.Calculated.Count(c => schema.ContainsKey(c.Name));
+                            <div class="src-sub">@ds.RowCount.ToString("N0", CultureInfo.InvariantCulture) rows · @schema.Count columns@(nCalc > 0 ? $" ({nCalc} calculated)" : "")</div>
+                            foreach (var f in schema.Values)
+                            {
+                                var calc = r.Calc(f.Name);
+                                var mine = spec is not null && spec.Dataset == r.Id;
+                                var use = mine && uses.TryGetValue(f.Name, out var u) ? string.Join(" · ", u) : null;
+                                <div class="fr" data-drag="field" data-ds="@r.Id" data-field="@f.Name" title="@FieldTip(f, calc)"
+                                     @ondblclick="() => EditCalc(r.Id, calc?.Name)" @oncontextmenu="e => ShowCalcMenu(e, r.Id, calc?.Name)" @oncontextmenu:preventDefault>
+                                    <span class="badge @(f.IsMeasure ? "m" : "")">@Badge(f.Dtype)</span>
+                                    <span class="fname @(calc is not null ? "calc" : "")">@f.Name@(calc is not null ? "  ƒ" : "")</span>
+                                    @if (use is not null)
+                                    {
+                                        <span class="use">@use</span>
+                                    }
+                                    <span class="info">@Info(ds, f)</span>
+                                </div>
+                            }
+                            foreach (var (name, message) in State.CalcErrors(r.Id))
+                            {
+                                <div class="fr err" title="@($"{name} can't be calculated: {message}\nDouble-click to edit")"
+                                     @ondblclick="() => EditCalc(r.Id, name)" @oncontextmenu="e => ShowCalcMenu(e, r.Id, name)" @oncontextmenu:preventDefault>
+                                    <span class="badge">ƒ !</span><span class="fname">@name: @message</span>
+                                </div>
+                            }
+                        }
+                    }
+                </div>
+            }
+        }
+    </div>
+    <div class="data-hint">
+        <span>Drag a field onto X, Y, Color, Facet or a Filters box.</span>
+        <span class="tags"><span class="tag d">dimension</span><span class="tag m">measure</span><span>ƒ calculated: right-click a source to add one</span></span>
+    </div>
+</div>
+
+@if (menuFor is not null)
+{
+    <div class="menu-catcher" @onclick="() => menuFor = null" @oncontextmenu="() => menuFor = null" @oncontextmenu:preventDefault></div>
+    <div class="menu-pop ctx-pop" style="left: @(menuX)px; top: @(menuY)px">
+        @if (menuCalc is not null)
+        {
+            <button type="button" class="mi" @onclick="EditFromMenu"><span class="label">Edit calculated field…</span></button>
+            <button type="button" class="mi" @onclick="RemoveCalcFromMenu"><span class="label">Remove calculated field</span></button>
+        }
+        else
+        {
+            <button type="button" class="mi" @onclick="AddCalcFromMenu"><span class="label">Add calculated field…</span></button>
+            <div class="sep"></div>
+            <button type="button" class="mi" @onclick="Reload"><span class="label">Reload all sources</span><span class="key">F5</span></button>
+            <button type="button" class="mi" @onclick="Remove"><span class="label">Remove this source</span></button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int Tick { get; set; }
+
+    private readonly Dictionary<string, bool> expanded = new();  // dataset id → open, once the user toggled it
+    private string? menuFor;
+    private string? menuCalc;  // the calculated field right-clicked, when it is one
+    private double menuX, menuY;
+
+    /// <summary>Open: as the user left it; else the active plot's dataset and any source with an error.</summary>
+    private bool IsOpen(string id, PlotSpec? active, string? error) =>
+        expanded.TryGetValue(id, out var open) ? open : error is not null || active?.Dataset == id || State.Project.Datasets.Count == 1;
+
+    private void Toggle(string id, bool open) => expanded[id] = !open;
+
+    /// <summary>Where the active plot uses each field of its dataset: X · Y · Color · Facet · Filter.</summary>
+    private Dictionary<string, List<string>> Uses(PlotSpec? spec)
+    {
+        var uses = new Dictionary<string, List<string>>();
+        if (spec is null) return uses;
+        void Add(string? name, string role)
+        {
+            if (name is null) return;
+            if (!uses.TryGetValue(name, out var l)) uses[name] = l = [];
+            if (!l.Contains(role)) l.Add(role);
+        }
+        Add(spec.X, "X");
+        Add(spec.Y, "Y");
+        Add(spec.Color, "Color");
+        Add(spec.Facet, "Facet");
+        foreach (var f in State.Filters("dataset").Concat(State.Filters("plot"))) Add(f.Field, "Filter");
+        return uses;
+    }
+
+    private static string Badge(string dtype) => dtype switch { "number" => "123", "date" => "date", "bool" => "y/n", _ => "abc" };
+
+    private static string FieldTip(DataScene.Core.Data.FieldInfo f, CalcField? calc) =>
+        $"{f.Name}: {f.Dtype} {(f.IsMeasure ? "measure (values)" : "dimension (groups)")}, "
+        + $"{f.NDistinct.ToString("N0", CultureInfo.InvariantCulture)} distinct values\nDrag onto X, Y, Color, Facet or Filters"
+        + (calc is not null ? $"\nCalculated: {calc.Expr}\nDouble-click to edit" : "");
+
+    /// <summary>A dimension's number of values, or a measure's range.</summary>
+    private static string Info(DataScene.Core.Pipeline.Dataset ds, DataScene.Core.Data.FieldInfo f)
+    {
+        if (!f.IsMeasure) return $"{f.NDistinct} value{(f.NDistinct != 1 ? "s" : "")}";
+        var values = ds.Table[f.Name].Numbers!.Where(v => !double.IsNaN(v)).ToList();
+        return values.Count == 0 ? "" : $"{FmtNum(values.Min())}–{FmtNum(values.Max())}";
+    }
+
+    /// <summary>Compact numbers for the value ranges, as the mockup: 19.39, 394.3, 1,250.</summary>
+    private static string FmtNum(double v)
+    {
+        if (!double.IsFinite(v)) return "—";
+        var a = Math.Abs(v);
+        if ((a >= 1 && Math.Abs(v - Math.Round(v)) < 1e-9) || a >= 1000)
+            return Math.Round(v, MidpointRounding.ToEven).ToString("N0", CultureInfo.InvariantCulture);
+        return v.ToString(a >= 100 ? "F1" : "F2", CultureInfo.InvariantCulture);
+    }
+
+    private void ShowMenu(MouseEventArgs e, string id)
+    {
+        menuFor = id;
+        menuCalc = null;
+        menuX = e.ClientX;
+        menuY = e.ClientY;
+    }
+
+    /// <summary>Right-click on a field: only calculated fields have a menu.</summary>
+    private void ShowCalcMenu(MouseEventArgs e, string id, string? calc)
+    {
+        if (calc is null) return;
+        ShowMenu(e, id);
+        menuCalc = calc;
+    }
+
+    private async Task EditCalc(string id, string? calc)
+    {
+        if (calc is not null) await Cmd.EditCalcField(id, calc);
+    }
+
+    private async Task EditFromMenu()
+    {
+        var (id, calc) = (menuFor, menuCalc);
+        menuFor = null;
+        if (id is not null && calc is not null) await Cmd.EditCalcField(id, calc);
+    }
+
+    private async Task RemoveCalcFromMenu()
+    {
+        var (id, calc) = (menuFor, menuCalc);
+        menuFor = null;
+        if (id is not null && calc is not null) await Cmd.RemoveCalcField(id, calc);
+    }
+
+    private async Task AddCalcFromMenu()
+    {
+        var id = menuFor;
+        menuFor = null;
+        if (id is not null) await Cmd.AddCalcField(id);
+    }
+
+    private void Reload()
+    {
+        menuFor = null;
+        Cmd.ReloadSources();
+    }
+
+    private async Task Remove()
+    {
+        var id = menuFor;
+        menuFor = null;
+        if (id is not null) await Cmd.RemoveSource(id);
+    }
+}

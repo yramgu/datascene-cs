@@ -1,0 +1,9 @@
+<Window x:Class="DataScene.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DataScene" Width="1440" Height="900" Icon="Assets/DataScene.ico"
+        WindowState="Maximized" WindowStartupLocation="CenterScreen"
+        Background="#ECEBE8" ContentRendered="OnContentRendered" Closing="OnClosing">
+    <!-- The BlazorWebView is added once the window has painted (see MainWindow.xaml.cs). -->
+    <Grid x:Name="Root" />
+</Window>

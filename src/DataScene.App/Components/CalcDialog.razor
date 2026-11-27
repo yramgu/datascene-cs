@@ -1,0 +1,217 @@
+@using DataScene.Core.Calc
+@using DataScene.Core.Data
+@using DataScene.Core.Pipeline
+@implements IDisposable
+@inject Modal<CalcRequest, CalcField> Modal
+@inject ProjectState State
+@inject Dialogs DialogService
+@inject IJSRuntime JS
+
+@if (Modal.IsOpen && baseTable is not null)
+{
+    <div class="overlay"></div>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="calc-title">
+        <div class="dh">
+            <h2 id="calc-title">@(oldName is not null ? "Edit" : "Add") calculated field · @datasetName</h2>
+            <div class="grow"></div>
+            <button type="button" class="icon-btn" aria-label="Close" @onclick="Cancel"><Icon Path="@Icons.Close" Size="13" Stroke="1.8" /></button>
+        </div>
+        <div class="db calc">
+            <div class="crow">
+                <label class="lbl" for="calc-name">Name</label>
+                <input id="calc-name" type="text" placeholder="e.g. tx_power_mW" value="@name" @oninput="SetName" @ref="nameBox" />
+            </div>
+            <div class="crow">
+                <label class="lbl" for="calc-expr">Expression</label>
+                <textarea id="calc-expr" class="mono" rows="3" value="@expr" @oninput="SetExpr" @ref="exprBox"
+                          placeholder="e.g. undb(tx_power_dBm)   or   result == &quot;FAIL&quot;   or   str(band) + &quot;/&quot; + str(temp_C)"></textarea>
+            </div>
+            <div class="cpreview">
+                @if (facts is not null)
+                {
+                    <div>@((MarkupString)facts)</div>
+                }
+                @if (error is not null)
+                {
+                    <div class="err">@error</div>
+                }
+            </div>
+            <div class="clists">
+                <div class="stack" style="flex: 2">
+                    <div class="lbl">Fields (double-click to insert)</div>
+                    <div class="clist">
+                        @foreach (var f in baseTable.Names)
+                        {
+                            <div class="ci" title="@f" @ondblclick="() => Insert(CalcEngine.Quote(f), string.Empty)">@f</div>
+                        }
+                    </div>
+                </div>
+                <div class="stack" style="flex: 3">
+                    <div class="lbl">Functions</div>
+                    <div class="clist">
+                        @foreach (var fn in CalcEngine.Functions)
+                        {
+                            <div class="ci" title="@fn.Help" @ondblclick="() => InsertFunction(fn)">@fn.Help</div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="lbl">
+                Operators: @CalcEngine.OperatorsHelp<br>
+                Names with spaces or symbols go in backticks: <code>`temp (C)`</code>. A date minus a date gives days.
+            </div>
+        </div>
+        <div class="df">
+            <button type="button" class="btn hv" @onclick="Cancel">Cancel</button>
+            <button type="button" class="btn primary hv" disabled="@(error is not null || evaluated is null)" @onclick="Accept">OK</button>
+        </div>
+    </div>
+}
+
+@code {
+    private const int PreviewDelayMs = 250;
+
+    private ElementReference nameBox, exprBox;
+    private string datasetName = "";
+    private string? oldName;
+    private string name = "", expr = "";
+    private Table? baseTable;
+    private List<string> taken = [];
+    private string? facts, error;
+    private Column? evaluated;
+    private CancellationTokenSource? timer;
+    private bool focusName;
+
+    protected override void OnInitialized() => Modal.Changed += Opened;
+
+    private void Opened() => InvokeAsync(() =>
+    {
+        if (Modal.IsOpen) Load(Modal.Args!);
+        else baseTable = null;
+        StateHasChanged();
+    });
+
+    /// <summary>The fields this one can use: the source's, plus the calculated fields before it.</summary>
+    private void Load(CalcRequest request)
+    {
+        var r = State.Project.Dataset(request.Dataset);
+        var existing = request.Name is not null ? r.Calc(request.Name) : null;
+        datasetName = r.Name;
+        oldName = existing?.Name;
+        name = existing?.Name ?? "";
+        expr = existing?.Expr ?? "";
+        var index = existing is not null ? r.Calculated.IndexOf(existing) : r.Calculated.Count;
+        var before = r.Calculated.Take(index).ToList();
+        try
+        {
+            baseTable = CalcEngine.Apply(State.Session!.Raw(request.Dataset), before).Table;
+        }
+        catch (Exception ex)
+        {
+            baseTable = null;
+            Modal.Close(null);
+            _ = DialogService.Inform("Calculated field", $"The data source can't be read:\n\n{ex.Message}");
+            return;
+        }
+        var later = r.Calculated.Skip(index + (existing is not null ? 1 : 0)).Select(c => c.Name);
+        taken = baseTable.Names.Concat(later).ToList();
+        focusName = true;
+        UpdatePreview();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusName && baseTable is not null)
+        {
+            focusName = false;
+            await JS.InvokeVoidAsync("ds.focus", oldName is null ? nameBox : exprBox);
+        }
+    }
+
+    private void SetName(ChangeEventArgs e)
+    {
+        name = (string?)e.Value ?? "";
+        Schedule();
+    }
+
+    private void SetExpr(ChangeEventArgs e)
+    {
+        expr = (string?)e.Value ?? "";
+        Schedule();
+    }
+
+    private void Schedule()
+    {
+        timer?.Cancel();
+        var cts = timer = new CancellationTokenSource();
+        _ = Task.Delay(PreviewDelayMs, cts.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled) _ = InvokeAsync(() =>
+            {
+                UpdatePreview();
+                StateHasChanged();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private Task InsertFunction(CalcFunction fn) => Insert(fn.Name + "(", ")");
+
+    private async Task Insert(string text, string close)
+    {
+        expr = await JS.InvokeAsync<string>("ds.insert", exprBox, text, close);
+        UpdatePreview();
+    }
+
+    /// <summary>The result's type, role, blanks, range and a few examples, or the error.</summary>
+    private void UpdatePreview()
+    {
+        timer?.Cancel();
+        facts = null;
+        evaluated = null;
+        try
+        {
+            evaluated = CalcEngine.Evaluate(expr, baseTable!);
+        }
+        catch (CalcError ex)
+        {
+            error = ex.Message;
+            return;
+        }
+        error = CalcEngine.CheckName(name, taken);
+        var info = FieldInfo.Infer(evaluated);
+        var n = evaluated.Length;
+        var blank = Enumerable.Range(0, n).Count(evaluated.IsBlank);
+        var kind = info.Dtype switch { "number" => "number", "date" => "date", "bool" => "yes/no", _ => "text" };
+        var parts = new List<string>
+        {
+            $"<b>{kind}</b> {(info.IsMeasure ? "measure" : "dimension")}",
+            $"{n:N0} rows" + (blank > 0 ? $", {blank:N0} blank" : ""),
+            $"{info.NDistinct:N0} distinct",
+        };
+        var present = Enumerable.Range(0, n).Where(i => !evaluated.IsBlank(i)).ToList();
+        string Show(int i) => evaluated.Kind == ColumnKind.Number
+            ? DataScene.Core.Export.HtmlExport.FormatG(evaluated.Numbers![i], 5)
+            : Keys.FormatValue(evaluated.Get(i));
+        if (evaluated.Kind == ColumnKind.Number && present.Count > 0)
+        {
+            var nums = present.Select(i => evaluated.Numbers![i]).ToList();
+            parts.Add($"range {DataScene.Core.Export.HtmlExport.FormatG(nums.Min(), 5)} to {DataScene.Core.Export.HtmlExport.FormatG(nums.Max(), 5)}");
+        }
+        var sample = present.Select(Show).Distinct().Take(5).Select(System.Net.WebUtility.HtmlEncode).ToList();
+        facts = string.Join(" · ", parts) + (sample.Count > 0 ? $"<br>e.g. {string.Join(", ", sample)}" : "");
+    }
+
+    private void Accept()
+    {
+        UpdatePreview();
+        if (error is null && evaluated is not null) Modal.Close(new CalcField(name.Trim(), expr.Trim()));
+    }
+
+    private void Cancel() => Modal.Close(null);
+
+    public void Dispose()
+    {
+        Modal.Changed -= Opened;
+        timer?.Cancel();
+    }
+}

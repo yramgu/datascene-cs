@@ -1,0 +1,291 @@
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using DataScene.Core.Export
+@implements IDisposable
+@inject ProjectState State
+@inject UiState Ui
+@inject INativeHost Host
+@inject IJSRuntime JS
+
+<div class="table-panel @(Ui.TableCollapsed ? "collapsed" : "")" @ref="panel">
+    <div class="table-resizer" title="Drag to resize" @ref="handle"></div>
+    <div class="table-head">
+        <button type="button" class="ttab @(mode == "pivot" ? "on" : "")" aria-pressed="@(mode == "pivot")" @onclick="ShowPivot">Pivot table</button>
+        <button type="button" class="ttab @(mode == "rows" ? "on" : "")" aria-pressed="@(mode == "rows")" @onclick="ShowRows">Data rows</button>
+        <span class="tcaption">@caption</span>
+        <span class="grow"></span>
+        <button type="button" class="tb-btn small hv" title="Copy the table (tab-separated, pastes into Excel)" disabled="@(!HasTable)" @onclick="Copy">Copy</button>
+        <button type="button" class="tb-btn small hv" title="Save the table as a CSV file" disabled="@(!HasTable)" @onclick="SaveCsv">Save as CSV…</button>
+        <button type="button" class="icon-btn" aria-label="Show or hide the table panel" aria-expanded="@(!Ui.TableCollapsed)"
+                title="Show or hide the table (Ctrl+Shift+T)" @onclick="ToggleCollapsed">
+            <Icon Path="@(Ui.TableCollapsed ? "M3.5 10 8 5.5 12.5 10" : "M3.5 6 8 10.5 12.5 6")" Size="14" Stroke="1.6" />
+        </button>
+    </div>
+    @if (!Ui.TableCollapsed)
+    {
+        <div class="table-body">
+            @if (error is not null)
+            {
+                <div class="tmsg">@error</div>
+            }
+            else if (mode == "pivot" && pivot is not null)
+            {
+                <table class="grid pivot">
+                    <thead><tr>
+                        <th class="l">@(pivot.ColumnsName is { } cn ? $"{pivot.IndexName} ╲ {cn}" : pivot.IndexName)</th>
+                        @foreach (var c in pivot.Columns)
+                        {
+                            <th>@c</th>
+                        }
+                    </tr></thead>
+                    <tbody>
+                        @for (var r = 0; r < pivot.Index.Count; r++)
+                        {
+                            var totalRow = pivot.Index[r] == "All";
+                            <tr class="@(totalRow ? "total" : "")">
+                                <td class="l">@pivot.Index[r]</td>
+                                @for (var c = 0; c < pivot.Columns.Count; c++)
+                                {
+                                    var total = totalRow || pivot.Columns[c] == "All";
+                                    var v = pivot.Values[r][c];
+                                    <td class="@(total ? "total" : "")" style="@(total ? null : Shade(v))">@TableFormat.Number(v, pivot.IsInteger(c))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else if (mode == "rows" && rows is not null)
+            {
+                <table class="grid rows">
+                    <thead><tr>
+                        @for (var c = 0; c < rows.Dataset.Table.Columns.Count; c++)
+                        {
+                            var col = c;
+                            var numeric = rows.Dataset.Table.Columns[c].Kind == DataScene.Core.Data.ColumnKind.Number;
+                            <th class="@(numeric ? "" : "l") sortable" title="Click to sort" @onclick="() => Sort(col)">
+                                @rows.Dataset.Table.Columns[c].Name@(sortColumn == col ? (sortDescending ? " ▼" : " ▲") : "")
+                            </th>
+                        }
+                    </tr></thead>
+                    <tbody>
+                        <Virtualize Items="order" ItemSize="26" OverscanCount="20" Context="row">
+                            <tr>
+                                @foreach (var column in rows.Dataset.Table.Columns)
+                                {
+                                    <td class="@(column.Kind == DataScene.Core.Data.ColumnKind.Number ? "" : "l")">@TableFormat.Cell(column, row)</td>
+                                }
+                            </tr>
+                        </Virtualize>
+                    </tbody>
+                </table>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const int RefreshDelayMs = 150;
+    private static readonly string[] Shades = ["#ffffff", "#f3f8fe", "#e6f0fc", "#d6e6fa", "#c3daf7"];  // low → high
+
+    [Parameter] public int Tick { get; set; }
+
+    private ElementReference panel, handle;
+    private string mode = "pivot";
+    private string caption = "";
+    private string? error;
+    private DataScene.Core.Pipeline.PivotTable? pivot;
+    private (double Lo, double Hi)? shade;
+    private DataScene.Core.Pipeline.PlotData? rows;
+    private List<int> order = [];  // row indices in display order
+    private int? sortColumn;
+    private bool sortDescending;
+    private CancellationTokenSource? timer;
+
+    private bool HasTable => error is null && (mode == "pivot" ? pivot is not null : rows is not null);
+
+    protected override void OnInitialized()
+    {
+        State.ProjectLoaded += Schedule;
+        State.DatasetsChanged += Schedule;
+        State.CrossChanged += Schedule;
+        State.ActivePlotChanged += ScheduleWith;
+        State.SpecChanged += SpecChanged;
+        Refresh();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("ds.resizer", handle, panel);
+    }
+
+    private void ScheduleWith(string _) => Schedule();
+
+    private void SpecChanged(string pid)
+    {
+        // A dataset-filter change redraws every plot of the dataset: only the active one matters here.
+        if (pid == State.ActiveId || State.Spec(pid)?.Dataset == State.Spec()?.Dataset) Schedule();
+    }
+
+    private void Schedule()
+    {
+        timer?.Cancel();
+        var cts = timer = new CancellationTokenSource();
+        _ = Task.Delay(RefreshDelayMs, cts.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled) _ = InvokeAsync(() =>
+            {
+                Refresh();
+                StateHasChanged();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>Recompute for the active plot (cheap: one grouping of the filtered rows).</summary>
+    private void Refresh()
+    {
+        error = null;
+        pivot = null;
+        rows = null;
+        shade = null;
+        var spec = State.Session is not null ? State.Spec() : null;
+        if (spec is null)
+        {
+            caption = "";
+            return;
+        }
+        var agg = spec.Chart switch { "box" => "median", "scatter" => "mean", _ => spec.Agg };
+        var value = agg == "count" ? "count of rows" : $"{agg}({spec.Y})";
+        caption = mode == "pivot" ? $"Rows: {spec.X} · " + (spec.Color is not null ? $"Columns: {spec.Color} · " : "") + $"Values: {value}" : "";
+        if (Ui.TableCollapsed) return;  // the caption follows the plot; the table is computed when shown
+        try
+        {
+            if (mode == "pivot")
+            {
+                pivot = State.Session!.Pivot(spec.Id);
+                shade = ShadeRange(pivot);
+                caption += $" · {State.Session.PlotData(spec.Id).NRows.ToString("N0", CultureInfo.InvariantCulture)} rows";
+            }
+            else
+            {
+                rows = State.Session!.PlotData(spec.Id);
+                order = [.. rows.Rows];
+                if (sortColumn is { } c && c < rows.Dataset.Table.Columns.Count) SortRows(c);
+                else sortColumn = null;
+                caption = $"{rows.NRows.ToString("N0", CultureInfo.InvariantCulture)} rows after filters";
+            }
+        }
+        catch (Exception ex)  // e.g. X not chosen yet
+        {
+            error = ex.Message.Split("; ")[0];
+        }
+    }
+
+    private static (double, double)? ShadeRange(DataScene.Core.Pipeline.PivotTable t)
+    {
+        var body = new List<double>();
+        for (var r = 0; r < t.Index.Count; r++)
+        {
+            if (t.Index[r] == "All") continue;
+            for (var c = 0; c < t.Columns.Count; c++)
+            {
+                if (t.Columns[c] != "All" && !double.IsNaN(t.Values[r][c])) body.Add(t.Values[r][c]);
+            }
+        }
+        return body.Count > 0 && body.Max() > body.Min() ? (body.Min(), body.Max()) : null;
+    }
+
+    private string? Shade(double v)
+    {
+        if (shade is not { } s || double.IsNaN(v)) return null;
+        return $"background: {Shades[Math.Min(4, (int)((v - s.Lo) / (s.Hi - s.Lo) * 5))]}";
+    }
+
+    private void Sort(int column)
+    {
+        sortDescending = sortColumn == column && !sortDescending;
+        sortColumn = column;
+        SortRows(column);
+    }
+
+    private void SortRows(int column)
+    {
+        var col = rows!.Dataset.Table.Columns[column];
+        IEnumerable<int> sorted = col.Kind switch
+        {
+            // Blanks first when ascending, as the Python table (they sort as -inf).
+            DataScene.Core.Data.ColumnKind.Number => sortDescending
+                ? rows.Rows.OrderByDescending(r => double.IsNaN(col.Numbers![r]) ? double.NegativeInfinity : col.Numbers[r])
+                : rows.Rows.OrderBy(r => double.IsNaN(col.Numbers![r]) ? double.NegativeInfinity : col.Numbers[r]),
+            _ => sortDescending
+                ? rows.Rows.OrderByDescending(r => TableFormat.Cell(col, r), StringComparer.Ordinal)
+                : rows.Rows.OrderBy(r => TableFormat.Cell(col, r), StringComparer.Ordinal),
+        };
+        order = sorted.ToList();
+    }
+
+    private void ShowPivot() => SetMode("pivot");
+
+    private void ShowRows() => SetMode("rows");
+
+    private void SetMode(string m)
+    {
+        mode = m;
+        if (Ui.TableCollapsed) Ui.SetTableCollapsed(false);
+        Refresh();
+    }
+
+    private void ToggleCollapsed()
+    {
+        Ui.SetTableCollapsed(!Ui.TableCollapsed);
+        Refresh();
+    }
+
+    private void Copy()
+    {
+        if (mode == "pivot" && pivot is { } t)
+        {
+            var head = new List<string> { t.ColumnsName is { } cn ? $"{t.IndexName} ╲ {cn}" : t.IndexName };
+            head.AddRange(t.Columns);
+            var body = t.Index.Select((label, r) => (IReadOnlyList<string>)t.Columns
+                .Select((_, c) => TableFormat.Number(t.Values[r][c], t.IsInteger(c))).Prepend(label).ToList());
+            Host.SetClipboardText(TableFormat.Tsv(head, body));
+        }
+        else if (rows is { } d)
+        {
+            var table = d.Dataset.Table;
+            var body = d.Rows.Select(r => (IReadOnlyList<string>)table.Columns.Select(c => TableFormat.Cell(c, r)).ToList());
+            Host.SetClipboardText(TableFormat.Tsv(table.Names.ToList(), body));
+        }
+        Ui.ShowMessage("Table copied to the clipboard", 3000);
+    }
+
+    private void SaveCsv()
+    {
+        var spec = State.Spec();
+        if (spec is null || !HasTable) return;
+        var name = $"{HtmlExport.Slug(spec.Title.Length > 0 ? spec.Title : spec.Id)}_{(mode == "pivot" ? "pivot" : "rows")}.csv";
+        var start = State.Path is { } p && !AppPaths.IsDemo(p) ? Path.GetDirectoryName(p) : null;
+        var path = Host.AskSaveFile("Save table", "CSV files (*.csv)|*.csv", name, start);
+        if (path is null) return;
+        try
+        {
+            File.WriteAllText(path, mode == "pivot" ? PivotFormat.Csv(pivot!) : TableFormat.RowsCsv(rows!.Dataset.Table, rows.Rows),
+                              new System.Text.UTF8Encoding(false));
+            Ui.ShowMessage($"Saved {path}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Ui.ShowMessage($"Could not save the table: {ex.Message}", 8000);
+        }
+    }
+
+    public void Dispose()
+    {
+        State.ProjectLoaded -= Schedule;
+        State.DatasetsChanged -= Schedule;
+        State.CrossChanged -= Schedule;
+        State.ActivePlotChanged -= ScheduleWith;
+        State.SpecChanged -= SpecChanged;
+        timer?.Cancel();
+    }
+}

@@ -1,0 +1,2361 @@
+{
+ "cases": [
+  {
+   "name": "mixed",
+   "ref": {
+    "id": "mixed",
+    "kind": "csv",
+    "path": "mixed.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "grp",
+     "num",
+     "lvl",
+     "day",
+     "stamp",
+     "flag",
+     "code",
+     "site",
+     "big",
+     "tiny",
+     "note"
+    ],
+    "data": {
+     "grp": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       null,
+       "i",
+       "j",
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "h",
+       "i",
+       "j",
+       null,
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "h",
+       "i",
+       "j",
+       "a",
+       "b",
+       "c",
+       null,
+       "e",
+       "f",
+       "g",
+       "h",
+       "i",
+       "j",
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       null,
+       "h",
+       "i",
+       "j",
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "h",
+       "i",
+       null
+      ]
+     },
+     "num": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       0.0,
+       9.25,
+       18.5,
+       2.5,
+       11.75,
+       null,
+       5.0,
+       14.25,
+       23.5,
+       7.5,
+       16.75,
+       0.75,
+       10.0,
+       19.25,
+       3.25,
+       12.5,
+       null,
+       5.75,
+       15.0,
+       24.25,
+       8.25,
+       17.5,
+       1.5,
+       10.75,
+       20.0,
+       4.0,
+       13.25,
+       null,
+       6.5,
+       15.75,
+       25.0,
+       9.0,
+       18.25,
+       2.25,
+       11.5,
+       20.75,
+       4.75,
+       14.0,
+       null,
+       7.25,
+       16.5,
+       0.5,
+       9.75,
+       19.0,
+       3.0,
+       12.25,
+       21.5,
+       5.5,
+       14.75,
+       null,
+       8.0,
+       17.25,
+       1.25,
+       10.5,
+       19.75,
+       3.75,
+       13.0,
+       22.25,
+       6.25,
+       15.5
+      ]
+     },
+     "lvl": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0,
+       1.0,
+       2.0,
+       3.0
+      ]
+     },
+     "day": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       null,
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       null,
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       null,
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000",
+       "2026-01-01T00:00:00.000000",
+       "2026-01-02T00:00:00.000000",
+       "2026-01-03T00:00:00.000000",
+       "2026-01-04T00:00:00.000000",
+       "2026-01-05T00:00:00.000000"
+      ]
+     },
+     "stamp": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-02-01T00:00:00.000000",
+       "2026-02-02T01:07:00.000000",
+       "2026-02-03T02:14:00.000000",
+       "2026-02-01T03:21:00.000000",
+       "2026-02-02T04:28:00.000000",
+       "2026-02-03T05:35:00.000000",
+       "2026-02-01T06:42:00.000000",
+       "2026-02-02T07:49:00.000000",
+       "2026-02-03T08:56:00.000000",
+       "2026-02-01T09:03:00.000000",
+       "2026-02-02T10:10:00.000000",
+       "2026-02-03T11:17:00.000000",
+       "2026-02-01T12:24:00.000000",
+       "2026-02-02T13:31:00.000000",
+       "2026-02-03T14:38:00.000000",
+       "2026-02-01T15:45:00.000000",
+       "2026-02-02T16:52:00.000000",
+       "2026-02-03T17:59:00.000000",
+       "2026-02-01T18:06:00.000000",
+       "2026-02-02T19:13:00.000000",
+       "2026-02-03T20:20:00.000000",
+       "2026-02-01T21:27:00.000000",
+       "2026-02-02T22:34:00.000000",
+       "2026-02-03T23:41:00.000000",
+       "2026-02-01T00:48:00.000000",
+       "2026-02-02T01:55:00.000000",
+       "2026-02-03T02:02:00.000000",
+       "2026-02-01T03:09:00.000000",
+       "2026-02-02T04:16:00.000000",
+       "2026-02-03T05:23:00.000000",
+       "2026-02-01T06:30:00.000000",
+       "2026-02-02T07:37:00.000000",
+       "2026-02-03T08:44:00.000000",
+       "2026-02-01T09:51:00.000000",
+       "2026-02-02T10:58:00.000000",
+       "2026-02-03T11:05:00.000000",
+       "2026-02-01T12:12:00.000000",
+       "2026-02-02T13:19:00.000000",
+       "2026-02-03T14:26:00.000000",
+       "2026-02-01T15:33:00.000000",
+       "2026-02-02T16:40:00.000000",
+       "2026-02-03T17:47:00.000000",
+       "2026-02-01T18:54:00.000000",
+       "2026-02-02T19:01:00.000000",
+       "2026-02-03T20:08:00.000000",
+       "2026-02-01T21:15:00.000000",
+       "2026-02-02T22:22:00.000000",
+       "2026-02-03T23:29:00.000000",
+       "2026-02-01T00:36:00.000000",
+       "2026-02-02T01:43:00.000000",
+       "2026-02-03T02:50:00.000000",
+       "2026-02-01T03:57:00.000000",
+       "2026-02-02T04:04:00.000000",
+       "2026-02-03T05:11:00.000000",
+       "2026-02-01T06:18:00.000000",
+       "2026-02-02T07:25:00.000000",
+       "2026-02-03T08:32:00.000000",
+       "2026-02-01T09:39:00.000000",
+       "2026-02-02T10:46:00.000000",
+       "2026-02-03T11:53:00.000000"
+      ]
+     },
+     "flag": {
+      "kind": "bool",
+      "dtype": "bool",
+      "values": [
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false,
+       true,
+       true,
+       false,
+       false
+      ]
+     },
+     "code": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3",
+       "x1",
+       "x2",
+       "x10",
+       "x11",
+       "x20",
+       "x3"
+      ]
+     },
+     "site": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4",
+       "S5",
+       "S6",
+       "S7",
+       "S8",
+       "S1",
+       "S2",
+       "S3",
+       "S4"
+      ]
+     },
+     "big": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       0.0,
+       11487.5,
+       10475.0,
+       9462.5,
+       null,
+       7437.5,
+       6425.0,
+       5412.5,
+       4400.0,
+       3387.5,
+       2375.0,
+       1362.5,
+       350.0,
+       11837.5,
+       10825.0,
+       9812.5,
+       8800.0,
+       7787.5,
+       6775.0,
+       5762.5,
+       4750.0,
+       3737.5,
+       2725.0,
+       null,
+       700.0,
+       12187.5,
+       11175.0,
+       10162.5,
+       9150.0,
+       8137.5,
+       7125.0,
+       6112.5,
+       5100.0,
+       4087.5,
+       3075.0,
+       2062.5,
+       1050.0,
+       37.5,
+       11525.0,
+       10512.5,
+       9500.0,
+       8487.5,
+       null,
+       6462.5,
+       5450.0,
+       4437.5,
+       3425.0,
+       2412.5,
+       1400.0,
+       387.5,
+       11875.0,
+       10862.5,
+       9850.0,
+       8837.5,
+       7825.0,
+       6812.5,
+       5800.0,
+       4787.5,
+       3775.0,
+       2762.5
+      ]
+     },
+     "tiny": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05,
+       0.000105,
+       0.00012,
+       0.000135,
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05,
+       0.000105,
+       0.00012,
+       0.000135,
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05,
+       0.000105,
+       0.00012,
+       0.000135,
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05,
+       0.000105,
+       0.00012,
+       0.000135,
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05,
+       0.000105,
+       0.00012,
+       0.000135,
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05,
+       0.000105,
+       0.00012,
+       0.000135,
+       1.5e-05,
+       3e-05,
+       4.5e-05,
+       6e-05,
+       7.5e-05,
+       9e-05
+      ]
+     },
+     "note": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta",
+       "alpha",
+       "Beta",
+       "gamma ray",
+       null,
+       "delta"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "grp",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 10
+    },
+    {
+     "name": "num",
+     "dtype": "number",
+     "role": "measure",
+     "n_distinct": 55
+    },
+    {
+     "name": "lvl",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "day",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 5
+    },
+    {
+     "name": "stamp",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 60
+    },
+    {
+     "name": "flag",
+     "dtype": "bool",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "code",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 6
+    },
+    {
+     "name": "site",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 8
+    },
+    {
+     "name": "big",
+     "dtype": "number",
+     "role": "measure",
+     "n_distinct": 57
+    },
+    {
+     "name": "tiny",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 9
+    },
+    {
+     "name": "note",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 4
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "semicolon_comma",
+   "ref": {
+    "id": "semicolon_comma",
+    "kind": "csv",
+    "path": "semicolon_comma.csv",
+    "csv": {
+     "decimal": ","
+    }
+   },
+   "table": {
+    "columns": [
+     "name",
+     "value",
+     "when"
+    ],
+    "data": {
+     "name": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "A",
+       "B",
+       "C",
+       "D"
+      ]
+     },
+     "value": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       1.5,
+       2.25,
+       null,
+       -0.5
+      ]
+     },
+     "when": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-03-01T00:00:00.000000",
+       "2026-03-02T00:00:00.000000",
+       "2026-03-03T00:00:00.000000",
+       null
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "name",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 4
+    },
+    {
+     "name": "value",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "when",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ],
+   "sniffed": ";"
+  },
+  {
+   "name": "semicolon_comma_dot_decimal",
+   "ref": {
+    "id": "semicolon_comma_dot_decimal",
+    "kind": "csv",
+    "path": "semicolon_comma.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "name",
+     "value",
+     "when"
+    ],
+    "data": {
+     "name": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "A",
+       "B",
+       "C",
+       "D"
+      ]
+     },
+     "value": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "1,5",
+       "2,25",
+       null,
+       "-0,5"
+      ]
+     },
+     "when": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-03-01T00:00:00.000000",
+       "2026-03-02T00:00:00.000000",
+       "2026-03-03T00:00:00.000000",
+       null
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "name",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 4
+    },
+    {
+     "name": "value",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "when",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ],
+   "sniffed": ";"
+  },
+  {
+   "name": "tabs",
+   "ref": {
+    "id": "tabs",
+    "kind": "csv",
+    "path": "tabs.tsv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "x",
+     "y",
+     "label"
+    ],
+    "data": {
+     "x": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0
+      ]
+     },
+     "y": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       10.0,
+       20.0,
+       null
+      ]
+     },
+     "label": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "one",
+       "two",
+       "three"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "x",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "y",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "label",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ],
+   "sniffed": "\t"
+  },
+  {
+   "name": "pipes",
+   "ref": {
+    "id": "pipes",
+    "kind": "csv",
+    "path": "pipes.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "data": {
+     "a": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0
+      ]
+     },
+     "b": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "x",
+       "y"
+      ]
+     },
+     "c": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-01T10:30:00.000000",
+       "2026-01-02T11:45:00.000000"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "a",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "b",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "c",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": "|"
+  },
+  {
+   "name": "noheader",
+   "ref": {
+    "id": "noheader",
+    "kind": "csv",
+    "path": "noheader.csv",
+    "csv": {
+     "header": false
+    }
+   },
+   "table": {
+    "columns": [
+     "column_1",
+     "column_2",
+     "column_3"
+    ],
+    "data": {
+     "column_1": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0
+      ]
+     },
+     "column_2": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "foo",
+       "bar",
+       "baz"
+      ]
+     },
+     "column_3": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       2.5,
+       3.5,
+       null
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "column_1",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "column_2",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "column_3",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "quoted",
+   "ref": {
+    "id": "quoted",
+    "kind": "csv",
+    "path": "quoted.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "id",
+     "text",
+     "amount"
+    ],
+    "data": {
+     "id": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0
+      ]
+     },
+     "text": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "hello, world",
+       "say \"hi\"",
+       "plain"
+      ]
+     },
+     "amount": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       3.0,
+       4.0,
+       5.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "id",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "text",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "amount",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "latin1",
+   "ref": {
+    "id": "latin1",
+    "kind": "csv",
+    "path": "latin1.csv",
+    "csv": {
+     "encoding": "latin-1"
+    }
+   },
+   "table": {
+    "columns": [
+     "ville",
+     "temp"
+    ],
+    "data": {
+     "ville": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "Zürich",
+       "Genève",
+       "Mâcon"
+      ]
+     },
+     "temp": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       12.0,
+       15.0,
+       null
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "ville",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "temp",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "bom_sig",
+   "ref": {
+    "id": "bom_sig",
+    "kind": "csv",
+    "path": "bom.csv",
+    "csv": {
+     "encoding": "utf-8-sig"
+    }
+   },
+   "table": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "data": {
+     "k": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "a",
+       "b"
+      ]
+     },
+     "v": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "k",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "v",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "bom_plain",
+   "ref": {
+    "id": "bom_plain",
+    "kind": "csv",
+    "path": "bom.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "data": {
+     "k": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "a",
+       "b"
+      ]
+     },
+     "v": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "k",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "v",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "utf16",
+   "ref": {
+    "id": "utf16",
+    "kind": "csv",
+    "path": "utf16.csv",
+    "csv": {
+     "encoding": "utf-16"
+    }
+   },
+   "table": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "data": {
+     "k": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "ä",
+       "ö"
+      ]
+     },
+     "v": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "k",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "v",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "na_values",
+   "ref": {
+    "id": "na_values",
+    "kind": "csv",
+    "path": "na_values.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "data": {
+     "a": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       1.0,
+       null,
+       3.0,
+       null,
+       5.0
+      ]
+     },
+     "b": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       null,
+       2.0,
+       null,
+       4.0,
+       null
+      ]
+     },
+     "c": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "x",
+       null,
+       null,
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "a",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "b",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "c",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 1
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "bools",
+   "ref": {
+    "id": "bools",
+    "kind": "csv",
+    "path": "bools.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "t",
+     "u",
+     "v"
+    ],
+    "data": {
+     "t": {
+      "kind": "bool",
+      "dtype": "bool",
+      "values": [
+       true,
+       false,
+       true,
+       false
+      ]
+     },
+     "u": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "yes",
+       "no",
+       "yes",
+       null
+      ]
+     },
+     "v": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "t",
+     "dtype": "bool",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "u",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "v",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "numbers",
+   "ref": {
+    "id": "numbers",
+    "kind": "csv",
+    "path": "numbers.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "i",
+     "f",
+     "e",
+     "mixed",
+     "lead0",
+     "neg"
+    ],
+    "data": {
+     "i": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0
+      ]
+     },
+     "f": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       1.0,
+       2.5,
+       0.1
+      ]
+     },
+     "e": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       1e-05,
+       1e+16,
+       2500.0
+      ]
+     },
+     "mixed": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "1",
+       "two",
+       "3"
+      ]
+     },
+     "lead0": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       7.0,
+       10.0,
+       1.0
+      ]
+     },
+     "neg": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       -3.0,
+       -0.0,
+       4.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "i",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "f",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "e",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "mixed",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "lead0",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "neg",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "types_auto",
+   "ref": {
+    "id": "types_auto",
+    "kind": "csv",
+    "path": "types.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "id",
+     "when",
+     "code",
+     "amount"
+    ],
+    "data": {
+     "id": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0
+      ]
+     },
+     "when": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "2026-05-01",
+       "2026-05-02",
+       "bad"
+      ]
+     },
+     "code": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       10.0,
+       20.0,
+       30.0
+      ]
+     },
+     "amount": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "3.5",
+       "x",
+       "4"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "id",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "when",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "code",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "amount",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "types_override",
+   "ref": {
+    "id": "types_override",
+    "kind": "csv",
+    "path": "types.csv",
+    "csv": {
+     "column_types": {
+      "code": "category",
+      "amount": "number",
+      "when": "date",
+      "id": "text"
+     }
+    }
+   },
+   "table": {
+    "columns": [
+     "id",
+     "when",
+     "code",
+     "amount"
+    ],
+    "data": {
+     "id": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "1",
+       "2",
+       "3"
+      ]
+     },
+     "when": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-05-01T00:00:00.000000",
+       "2026-05-02T00:00:00.000000",
+       null
+      ]
+     },
+     "code": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "10",
+       "20",
+       "30"
+      ]
+     },
+     "amount": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       3.5,
+       null,
+       4.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "id",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "when",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "code",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "amount",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "types_unknown_column",
+   "ref": {
+    "id": "types_unknown_column",
+    "kind": "csv",
+    "path": "types.csv",
+    "csv": {
+     "column_types": {
+      "nope": "number"
+     }
+    }
+   },
+   "error": "ValueError: column type set for unknown column 'nope'",
+   "sniffed": ","
+  },
+  {
+   "name": "explicit_delimiter",
+   "ref": {
+    "id": "explicit_delimiter",
+    "kind": "csv",
+    "path": "pipes.csv",
+    "csv": {
+     "delimiter": "|"
+    }
+   },
+   "table": {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "data": {
+     "a": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0
+      ]
+     },
+     "b": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "x",
+       "y"
+      ]
+     },
+     "c": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-01T10:30:00.000000",
+       "2026-01-02T11:45:00.000000"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "a",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "b",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "c",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": "|"
+  },
+  {
+   "name": "isodates",
+   "ref": {
+    "id": "isodates",
+    "kind": "csv",
+    "path": "isodates.csv",
+    "csv": {}
+   },
+   "table": {
+    "columns": [
+     "d1",
+     "d2",
+     "d3",
+     "d4"
+    ],
+    "data": {
+     "d1": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-02T00:00:00.000000",
+       "2026-12-31T00:00:00.000000"
+      ]
+     },
+     "d2": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-02T03:04:00.000000",
+       "2026-12-31T23:59:00.000000"
+      ]
+     },
+     "d3": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-02T03:04:05.000000",
+       "2026-12-31T00:00:00.000000"
+      ]
+     },
+     "d4": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-01-02T03:04:05.250000",
+       "2026-12-31T00:00:00.500000"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "d1",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "d2",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "d3",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "d4",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ],
+   "sniffed": ","
+  },
+  {
+   "name": "missing_file",
+   "ref": {
+    "id": "missing_file",
+    "kind": "csv",
+    "path": "does_not_exist.csv",
+    "csv": {}
+   },
+   "error": "FileNotFoundError"
+  },
+  {
+   "name": "sqlite_table",
+   "ref": {
+    "id": "sqlite_table",
+    "kind": "sqlite",
+    "path": "types.sqlite",
+    "table": "t"
+   },
+   "table": {
+    "columns": [
+     "i",
+     "r",
+     "s",
+     "d",
+     "n",
+     "mix",
+     "dt"
+    ],
+    "data": {
+     "i": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       2.0,
+       3.0,
+       4.0
+      ]
+     },
+     "r": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       1.5,
+       null,
+       3.25,
+       -2.0
+      ]
+     },
+     "s": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "a",
+       "b",
+       null,
+       "B10"
+      ]
+     },
+     "d": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-04-01T00:00:00.000000",
+       "2026-04-02T00:00:00.000000",
+       null,
+       "2026-04-04T00:00:00.000000"
+      ]
+     },
+     "n": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       null,
+       5.0,
+       7.0,
+       null
+      ]
+     },
+     "mix": {
+      "kind": "text",
+      "dtype": "object",
+      "values": [
+       "1",
+       "2.5",
+       "x",
+       null
+      ]
+     },
+     "dt": {
+      "kind": "date",
+      "dtype": "datetime64[us]",
+      "values": [
+       "2026-04-01T08:00:00.000000",
+       "2026-04-02T09:30:00.000000",
+       null,
+       "2026-04-04T00:00:00.000000"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "i",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 4
+    },
+    {
+     "name": "r",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "s",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "d",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "n",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "mix",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "dt",
+     "dtype": "date",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ]
+  },
+  {
+   "name": "sqlite_view",
+   "ref": {
+    "id": "sqlite_view",
+    "kind": "sqlite",
+    "path": "types.sqlite",
+    "table": "v"
+   },
+   "table": {
+    "columns": [
+     "i",
+     "s",
+     "r2"
+    ],
+    "data": {
+     "i": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       2.0,
+       3.0,
+       4.0
+      ]
+     },
+     "s": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "b",
+       null,
+       "B10"
+      ]
+     },
+     "r2": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       null,
+       6.5,
+       -4.0
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "i",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "s",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 2
+    },
+    {
+     "name": "r2",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 2
+    }
+   ]
+  },
+  {
+   "name": "sqlite_odd_name",
+   "ref": {
+    "id": "sqlite_odd_name",
+    "kind": "sqlite",
+    "path": "types.sqlite",
+    "table": "odd name"
+   },
+   "table": {
+    "columns": [
+     "a b",
+     "c\"d"
+    ],
+    "data": {
+     "a b": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0
+      ]
+     },
+     "c\"d": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       "q"
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "a b",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 1
+    },
+    {
+     "name": "c\"d",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 1
+    }
+   ]
+  },
+  {
+   "name": "sqlite_sql",
+   "ref": {
+    "id": "sqlite_sql",
+    "kind": "sqlite",
+    "path": "types.sqlite",
+    "sql": "SELECT s, COUNT(*) AS n, AVG(r) AS mean_r FROM t GROUP BY s ORDER BY s"
+   },
+   "table": {
+    "columns": [
+     "s",
+     "n",
+     "mean_r"
+    ],
+    "data": {
+     "s": {
+      "kind": "text",
+      "dtype": "str",
+      "values": [
+       null,
+       "B10",
+       "a",
+       "b"
+      ]
+     },
+     "n": {
+      "kind": "number",
+      "dtype": "int64",
+      "values": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "mean_r": {
+      "kind": "number",
+      "dtype": "float64",
+      "values": [
+       3.25,
+       -2.0,
+       1.5,
+       null
+      ]
+     }
+    }
+   },
+   "schema": [
+    {
+     "name": "s",
+     "dtype": "category",
+     "role": "dimension",
+     "n_distinct": 3
+    },
+    {
+     "name": "n",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 1
+    },
+    {
+     "name": "mean_r",
+     "dtype": "number",
+     "role": "dimension",
+     "n_distinct": 3
+    }
+   ]
+  },
+  {
+   "name": "sqlite_no_table",
+   "ref": {
+    "id": "sqlite_no_table",
+    "kind": "sqlite",
+    "path": "types.sqlite",
+    "table": "nope"
+   },
+   "error": "ValueError: types.sqlite has no table or view named 'nope'"
+  },
+  {
+   "name": "sqlite_bad_sql",
+   "ref": {
+    "id": "sqlite_bad_sql",
+    "kind": "sqlite",
+    "path": "types.sqlite",
+    "sql": "SELECT * FROM nope"
+   },
+   "error": "DatabaseError: Execution failed on sql 'SELECT * FROM nope': no such table: nope"
+  }
+ ],
+ "sqlite_objects": [
+  "odd name",
+  "t",
+  "v"
+ ]
+}

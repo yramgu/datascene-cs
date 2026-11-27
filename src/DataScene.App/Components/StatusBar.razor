@@ -1,0 +1,40 @@
+@inject ProjectState State
+@inject UiState Ui
+
+@{
+    var has = State.Session is not null;
+    var spec = State.Spec();
+    var warnings = spec is not null && Ui.Warnings.TryGetValue(spec.Id, out var w) ? w : [];
+}
+<div class="status">
+    @if (Ui.Message is { } message)
+    {
+        <span class="left">@message</span>
+    }
+    else if (warnings.Count > 0)
+    {
+        <span class="left warn">@string.Join(" · ", warnings)</span>
+    }
+    else
+    {
+        <span class="left">@Summary(spec)</span>
+    }
+    @if (has)
+    {
+        var n = State.Project.Plots.Count;
+        <span>@(State.Project.Layout == "grid" ? "Grid" : "Tabs") · @n plot@(n == 1 ? "" : "s")@(State.Project.Linked ? " · linked" : "")</span>
+        <span><span class="dot @(State.Dirty ? "dirty" : "")"></span>@(State.Dirty ? "Unsaved changes" : "All changes saved")</span>
+    }
+</div>
+
+@code {
+    [Parameter] public int Tick { get; set; }
+
+    /// <summary>"lab_results.sqlite › rf_measurements · 2,430 rows", the active plot's dataset.</summary>
+    private string Summary(PlotSpec? spec)
+    {
+        if (spec is null) return State.Session is null ? "" : "No plot yet";
+        var name = State.Project.Datasets.FirstOrDefault(d => d.Id == spec.Dataset)?.Name ?? spec.Dataset;
+        return State.NRows(spec.Dataset) is { } rows ? $"{name} · {rows.ToString("N0", CultureInfo.InvariantCulture)} rows" : name;
+    }
+}

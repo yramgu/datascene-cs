@@ -1,0 +1,198 @@
+@inject ProjectState State
+@inject DragService Drag
+
+@{
+    var spec = State.Spec();
+    var filters = State.Filters(Scope);
+    DataScene.Core.Pipeline.Dataset? ds = null;
+    if (spec is not null)
+    {
+        try { ds = State.Session!.Dataset(spec.Dataset); } catch (Exception) { /* the Data panel shows the error */ }
+    }
+    var accepts = Drag.Accepts($"filter:{Scope}");
+}
+<div class="fbox @(accepts ? "accepts" : "")" data-drop="@($"filter:{Scope}")">
+    <div class="head">
+        <Icon Path="@(Scope == "dataset" ? Icons.Db : Icons.Plot)" Size="14" Stroke="1.3" Color="#52514e" />
+        <b>@(Scope == "dataset" ? "Dataset filters" : "Plot filters")</b>
+        <span class="scope">@(Scope == "dataset" ? "apply to every plot" : "this plot only")</span>
+    </div>
+    @if (Scope == "dataset" && spec is not null)
+    {
+        <div class="dsname">@State.Project.Datasets.FirstOrDefault(d => d.Id == spec.Dataset)?.Name</div>
+    }
+    @if (filters.Count == 0)
+    {
+        <div class="empty">None yet. Drop a field here or pick one below.</div>
+    }
+    @for (var i = 0; i < filters.Count; i++)
+    {
+        var index = i;
+        var f = filters[i];
+        var info = ds?.Schema.GetValueOrDefault(f.Field);
+        var domain = info is not null ? ds!.Domain(f.Field) : [];
+        var key = $"{spec!.Dataset}:{index}:{f.Field}:{f.Kind}";
+        <div class="fcard" @key="key">
+            <div class="fhead">
+                <b>@f.Field</b>
+                <select aria-label="@($"Kind of the filter on {f.Field}")" @onchange="e => SetKind(index, (string)e.Value!, domain)">
+                    @foreach (var k in info is not null ? FilterRules.KindsFor(info) : [f.Kind])
+                    {
+                        <option value="@k" selected="@(k == f.Kind)">@FilterRules.KindLabels[k]</option>
+                    }
+                </select>
+                <span class="fsum">@FilterRules.Summary(f, domain)</span>
+                <span class="grow"></span>
+                @if (f.Kind == "values" && info is not null)
+                {
+                    <button type="button" class="link" @onclick="() => SetValues(index, [.. domain])">All</button>
+                    <button type="button" class="link" @onclick="() => SetValues(index, [])">None</button>
+                }
+                <button type="button" class="icon-btn small" aria-label="@($"Remove the filter on {f.Field}")" title="@($"Remove the filter on {f.Field}")"
+                        @onclick="() => Remove(index)"><Icon Path="@Icons.Close" Size="11" Stroke="1.8" /></button>
+            </div>
+            @if (info is null)
+            {
+                <div class="fnote">“@f.Field” is not in the data. Remove this filter to draw the plot.</div>
+            }
+            else if (f.Kind == "values")
+            {
+                var chosen = f.Values.ToHashSet();
+                if (domain.Count <= FilterRules.CheckboxLimit)
+                {
+                    <div class="fvalues">
+                        @foreach (var v in domain)
+                        {
+                            <label><input type="checkbox" checked="@chosen.Contains(v)" @onchange="e => Toggle(index, v, (bool)e.Value!, domain)" /><span>@v</span></label>
+                        }
+                    </div>
+                }
+                else
+                {
+                    var search = searches.GetValueOrDefault(key, "");
+                    <input type="text" class="fsearch" placeholder="@($"Search {domain.Count} values")" value="@search"
+                           @oninput="e => searches[key] = (string?)e.Value ?? string.Empty" />
+                    <div class="flist">
+                        @foreach (var v in domain.Where(v => v.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            <label><input type="checkbox" checked="@chosen.Contains(v)" @onchange="e => Toggle(index, v, (bool)e.Value!, domain)" /><span>@v</span></label>
+                        }
+                    </div>
+                }
+            }
+            else if (f.Kind == "range")
+            {
+                var (lo, hi) = FilterRules.Range(ds!, f.Field);
+                var isDate = info.Dtype == "date";
+                var tip = "Leave empty for no limit" + (isDate ? ". Dates as YYYY-MM-DD" : "");
+                <div class="frange">
+                    <input type="text" class="@(bad.Contains($"{key}:min") ? "invalid" : "")" placeholder="@lo" title="@tip" aria-label="@($"{f.Field} from")"
+                           value="@Bound(key, "min", f.Min)" @onchange="e => SetMin(index, key, e, isDate)" />
+                    <span>to</span>
+                    <input type="text" class="@(bad.Contains($"{key}:max") ? "invalid" : "")" placeholder="@hi" title="@tip" aria-label="@($"{f.Field} to")"
+                           value="@Bound(key, "max", f.Max)" @onchange="e => SetMax(index, key, e, isDate)" />
+                </div>
+            }
+            else
+            {
+                <input type="text" class="fsearch" placeholder="text to look for (case-insensitive)" value="@f.Text"
+                       @onchange="e => SetText(index, (string?)e.Value ?? string.Empty)" />
+            }
+        </div>
+    }
+    @if (ds is not null)
+    {
+        <select class="add-filter" aria-label="@(Scope == "dataset" ? "Add a dataset filter" : "Add a plot filter")" @onchange="Add">
+            <option value="" selected>+ Add filter…</option>
+            @foreach (var name in ds.Schema.Keys.Where(n => filters.All(f => f.Field != n)))
+            {
+                <option value="@name">@name</option>
+            }
+        </select>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Scope { get; set; } = "plot";
+    [Parameter] public int Tick { get; set; }
+
+    private readonly Dictionary<string, string> searches = new();
+    private readonly Dictionary<string, string> texts = new();  // range boxes being typed in (may be invalid)
+    private readonly HashSet<string> bad = [];
+
+    private void Change(Func<List<Filter>, bool> edit)
+    {
+        var filters = State.Filters(Scope);
+        if (edit(filters)) State.SetFilters(Scope, filters);
+    }
+
+    private void SetValues(int index, List<string> values) => Change(fs =>
+    {
+        fs[index] = new Filter { Field = fs[index].Field, Kind = "values", Values = values };
+        return true;
+    });
+
+    private void Toggle(int index, string value, bool on, List<string> domain)
+    {
+        var chosen = State.Filters(Scope)[index].Values.ToHashSet();
+        if (on) chosen.Add(value);
+        else chosen.Remove(value);
+        SetValues(index, domain.Where(chosen.Contains).ToList());  // in display order
+    }
+
+    private void SetKind(int index, string kind, List<string> domain) => Change(fs =>
+    {
+        if (fs[index].Kind == kind) return false;
+        fs[index] = FilterRules.WithKind(fs[index], kind, domain);
+        return true;
+    });
+
+    private void SetText(int index, string text) => Change(fs =>
+    {
+        if (fs[index].Text == text) return false;
+        fs[index].Text = text;
+        return true;
+    });
+
+    private string Bound(string key, string which, JsonNode? value) =>
+        texts.TryGetValue($"{key}:{which}", out var t) ? t : value is null ? "" : Py.Str(value);
+
+    private void SetMin(int index, string key, ChangeEventArgs e, bool isDate) => SetBound(index, key, "min", (string?)e.Value, isDate);
+
+    private void SetMax(int index, string key, ChangeEventArgs e, bool isDate) => SetBound(index, key, "max", (string?)e.Value, isDate);
+
+    /// <summary>Invalid text turns red and is not applied; both boxes must be valid to apply either.</summary>
+    private void SetBound(int index, string key, string which, string? text, bool isDate)
+    {
+        texts[$"{key}:{which}"] = text ?? "";
+        string Text(string w) => texts.TryGetValue($"{key}:{w}", out var t) ? t : Bound(key, w, w == "min" ? State.Filters(Scope)[index].Min : State.Filters(Scope)[index].Max);
+        var okMin = FilterRules.TryParseBound(Text("min"), isDate, out var lo);
+        var okMax = FilterRules.TryParseBound(Text("max"), isDate, out var hi);
+        foreach (var (w, ok) in new[] { ("min", okMin), ("max", okMax) })
+        {
+            if (ok) bad.Remove($"{key}:{w}");
+            else bad.Add($"{key}:{w}");
+        }
+        if (!okMin || !okMax) return;
+        texts.Remove($"{key}:min");
+        texts.Remove($"{key}:max");
+        Change(fs =>
+        {
+            if (JsonNode.DeepEquals(fs[index].Min, lo) && JsonNode.DeepEquals(fs[index].Max, hi)) return false;
+            fs[index].Min = lo;
+            fs[index].Max = hi;
+            return true;
+        });
+    }
+
+    private void Remove(int index) => Change(fs =>
+    {
+        fs.RemoveAt(index);
+        return true;
+    });
+
+    private void Add(ChangeEventArgs e)
+    {
+        if ((string?)e.Value is { Length: > 0 } field) Drag.AddFilter(Scope, field);
+    }
+}

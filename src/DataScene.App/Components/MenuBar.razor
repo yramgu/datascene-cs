@@ -1,0 +1,106 @@
+@inject UiState Ui
+
+@if (Ui.OpenMenu is not null)
+{
+    <div class="menu-catcher" @onclick="Close"></div>
+}
+<div class="menubar" role="menubar">
+    @foreach (var m in Menus)
+    {
+        var open = Ui.OpenMenu == m.Title;
+        <div class="mwrap">
+            <button type="button" class="@(open ? "open" : "")" aria-haspopup="true" aria-expanded="@(open ? "true" : "false")"
+                    @onclick="() => Toggle(m.Title)" @onmouseenter="() => Hover(m.Title)">@m.Title</button>
+            @if (open)
+            {
+                <div class="menu-pop" role="menu">
+                    @foreach (var item in m.Items)
+                    {
+                        if (item is null)
+                        {
+                            <div class="sep"></div>
+                        }
+                        else
+                        {
+                            <div class="mi-wrap" @onmouseenter="() => openSub = item.Children is not null ? item.Label : null">
+                                <button type="button" class="mi" role="menuitem" disabled="@(!item.Enabled)" title="@item.Tip"
+                                        aria-haspopup="@(item.Children is not null ? "true" : null)" @onclick="() => Run(item)">
+                                    <span class="check">@(item.Checked == true ? "✓" : "")</span>
+                                    <span class="label">@item.Label</span>
+                                    <span class="key">@(item.Children is not null ? "▸" : item.Key)</span>
+                                </button>
+                                @if (item.Children is { } children && openSub == item.Label)
+                                {
+                                    <div class="menu-pop sub" role="menu">
+                                        @foreach (var child in children)
+                                        {
+                                            if (child is null)
+                                            {
+                                                <div class="sep"></div>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="mi" role="menuitem" disabled="@(!child.Enabled)" title="@child.Tip"
+                                                        @onclick="() => Run(child)">
+                                                    <span class="check">@(child.Checked == true ? "✓" : "")</span>
+                                                    <span class="label">@child.Label</span>
+                                                    <span class="key">@child.Key</span>
+                                                </button>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    public sealed record Menu(string Title, List<Item?> Items);
+
+    /// <summary>A menu entry; Run null = not available in this build (Tip says why).</summary>
+    public sealed record Item(string Label, string? Key, Func<Task>? Run, bool Enabled, bool? Checked, string? Tip,
+                              List<Item?>? Children = null);
+
+    private string? openSub;
+
+    [Parameter, EditorRequired] public List<Menu> Menus { get; set; } = [];
+    [Parameter] public int Tick { get; set; }
+
+    private void Toggle(string title)
+    {
+        Ui.OpenMenu = Ui.OpenMenu == title ? null : title;
+        Ui.Refresh();
+    }
+
+    private void Hover(string title)
+    {
+        if (Ui.OpenMenu is not null && Ui.OpenMenu != title)
+        {
+            Ui.OpenMenu = title;
+            Ui.Refresh();
+        }
+    }
+
+    private void Close()
+    {
+        Ui.OpenMenu = null;
+        Ui.Refresh();
+    }
+
+    private async Task Run(Item item)
+    {
+        if (item.Children is not null)
+        {
+            openSub = item.Label;
+            return;
+        }
+        openSub = null;
+        Close();
+        if (item.Run is not null) await item.Run();
+    }
+}

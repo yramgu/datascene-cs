@@ -1,0 +1,13 @@
+@* A 16×16 stroke icon from the mockup (Icons.cs holds the paths). *@
+<svg class="icon" width="@Size" height="@Size" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="@Color"
+     stroke-width="@Stroke.ToString(System.Globalization.CultureInfo.InvariantCulture)" stroke-linecap="round" stroke-linejoin="round" style="@Style">
+    <path d="@Path"></path>
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public int Size { get; set; } = 16;
+    [Parameter] public double Stroke { get; set; } = 1.4;
+    [Parameter] public string Color { get; set; } = "currentColor";
+    [Parameter] public string? Style { get; set; }
+}

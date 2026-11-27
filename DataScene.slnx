@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DataScene.App/DataScene.App.csproj" />
+    <Project Path="src/DataScene.Cli/DataScene.Cli.csproj" />
+    <Project Path="src/DataScene.Core/DataScene.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DataScene.App.Tests/DataScene.App.Tests.csproj" />
+    <Project Path="tests/DataScene.Core.Tests/DataScene.Core.Tests.csproj" />
+  </Folder>
+</Solution>

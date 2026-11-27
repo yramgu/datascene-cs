@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DataScene.Cli</RootNamespace>
+    <AssemblyName>datascene-cli</AssemblyName>
+    <Version>1.1.0</Version>
+    <Product>DataScene</Product>
+    <AssemblyTitle>DataScene command line</AssemblyTitle>
+    <ApplicationIcon>..\DataScene.App\Assets\DataScene.ico</ApplicationIcon>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DataScene.Core\DataScene.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,480 @@
+@inject ProjectState State
+@inject UiState Ui
+@inject DragService Drag
+@inject UserPrefs Prefs
+@inject Dialogs DialogService
+@inject IJSRuntime JS
+
+@{
+    var spec = State.Spec();
+}
+<div class="settings @(spec is null ? "disabled" : "")">
+    <h2 class="panel-title" style="margin-bottom: -8px">Plot settings</h2>
+    @if (spec is null)
+    {
+        <div class="lbl">No plot selected.</div>
+    }
+    else
+    {
+        @Body(spec)
+    }
+</div>
+
+@code {
+    private RenderFragment Body(PlotSpec spec) => __builder =>
+    {
+        var (schema, _) = State.Schema(spec.Dataset);
+        var fields = schema?.Keys.ToList() ?? [];
+        var numeric = schema?.Values.Where(f => f.IsNumber).Select(f => f.Name).ToList() ?? [];
+        var raw = spec.Chart is "scatter" or "box";
+        <div class="stack">
+            <label class="lbl" for="plot-title">Title</label>
+            <input id="plot-title" type="text" placeholder="Plot title" value="@spec.Title" @onchange="SetTitle" />
+            <label class="lbl" for="plot-ds" style="margin-top: 6px">Dataset</label>
+            <select id="plot-ds" @onchange="e => Update(s => s.Dataset = (string)e.Value!)">
+                @foreach (var r in State.Project.Datasets)
+                {
+                    <option value="@r.Id" selected="@(r.Id == spec.Dataset)">@r.Name</option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <h3>Chart type</h3>
+            <div class="charts">
+                @foreach (var kind in PrimaryCharts)
+                {
+                    <button type="button" class="@(spec.Chart == kind ? "on" : "")" aria-pressed="@(spec.Chart == kind)"
+                            title="@($"{ChartLabel(kind)}: {ChartTips[kind]}")" @onclick="() => Update(s => s.Chart = kind)">
+                        <Icon Path="@Icons.Charts[kind]" Size="18" />
+                        <span>@ChartLabel(kind)</span>
+                    </button>
+                }
+                @{
+                    // A type without a button of its own (box, heatmap) shows on More, which stays the chosen one.
+                    var other = !PrimaryCharts.Contains(spec.Chart);
+                }
+                <button type="button" class="more @(other ? "on" : "")" aria-pressed="@other" aria-haspopup="dialog"
+                        title="@(other ? $"{ChartLabel(spec.Chart)}: {ChartTips[spec.Chart]}. Click for all chart types" : "All chart types")"
+                        @onclick="OpenChartPicker">
+                    <Icon Path="@(other ? Icons.Charts[spec.Chart] : Icons.MoreCharts)" Size="18" />
+                    <span>@(other ? $"{ChartLabel(spec.Chart)}…" : "More")</span>
+                </button>
+            </div>
+            @if (Ui.ChartPickerOpen)
+            {
+                @ChartPicker(spec)
+            }
+        </div>
+
+        <div class="stack">
+            <h3 style="margin-bottom: 2px">Fields</h3>
+            @Slot(spec, "x", "X", fields, allowNone: spec.X is null, extra: null)
+            @Slot(spec, "y", "Y", numeric, allowNone: spec.Agg == "count" || numeric.Count == 0, extra: AggSelect(spec, raw))
+            @if (raw)
+            {
+                <div class="note">@(spec.Chart == "scatter" ? "Scatter plots show raw points, no aggregation" : "Box plots show the distribution of the raw values")</div>
+            }
+            @{
+                var gridChart = Choices.GridCharts.Contains(spec.Chart);
+            }
+            @Slot(spec, "color", gridChart ? "Rows" : "Color", fields, allowNone: true, extra: null)
+            @Slot(spec, "facet", "Facet", fields, allowNone: true, extra: null, disabled: gridChart)
+            @if (spec.Chart == "contour")
+            {
+                <div class="note">A contour plot needs numbers for X and Rows (the vertical axis), and uses no facets</div>
+            }
+            else if (gridChart)
+            {
+                <div class="note">A heatmap uses Rows instead of facets</div>
+            }
+            @HoverPicker(spec, fields)
+        </div>
+
+        <div class="stack" style="gap: 8px">
+            <h3 style="margin: 0">Filters</h3>
+            <FilterBox Scope="dataset" Tick="Tick" />
+            <FilterBox Scope="plot" Tick="Tick" />
+        </div>
+
+        <div>
+            <button type="button" class="style-toggle" aria-expanded="@styleOpen" @onclick="() => styleOpen = !styleOpen">
+                <span class="chev @(styleOpen ? "open" : "")"><Icon Path="@Icons.Chevron" Size="13" Stroke="1.6" Color="#52514e" /></span>
+                <h3 style="margin: 0">Style</h3>
+            </button>
+            @if (styleOpen)
+            {
+                var st = spec.Style;
+                var current = Prefs.Matching(st);
+                <div class="style-body">
+                    <div class="row tpl">
+                        <label class="lbl" for="style-template">Template</label>
+                        <div class="tplrow">
+                            <select id="style-template" title="Apply a style template to this plot" @onchange="ApplyTemplate">
+                                @foreach (var name in Prefs.AllTemplates().Keys)
+                                {
+                                    <option value="@name" selected="@(name == current)">@name</option>
+                                }
+                                @if (current is null)
+                                {
+                                    <option value="" selected>(custom)</option>
+                                }
+                            </select>
+                            <button type="button" class="btn hv more" title="Style templates: apply to all plots, save, delete, default"
+                                    aria-haspopup="true" @onclick="() => templateMenu = !templateMenu">⋯</button>
+                            @if (templateMenu)
+                            {
+                                <div class="menu-catcher" @onclick="() => templateMenu = false"></div>
+                                <div class="menu-pop tpl-menu" role="menu">
+                                    <button type="button" class="mi" @onclick="ApplyToAll"><span class="label">Apply this style to all plots</span></button>
+                                    <button type="button" class="mi" @onclick="SaveTemplate"><span class="label">Save this style as a template…</span></button>
+                                    <button type="button" class="mi" disabled="@(current is null || StyleTemplates.IsBuiltin(current))" @onclick="() => DeleteTemplate(current)">
+                                        <span class="label">@(current is not null ? $"Delete template “{current}”" : "Delete template")</span>
+                                    </button>
+                                    <div class="sep"></div>
+                                    <div class="mhead">New plots use</div>
+                                    @foreach (var name in Prefs.AllTemplates().Keys)
+                                    {
+                                        <button type="button" class="mi" @onclick="() => SetDefault(name)">
+                                            <span class="check">@(name == Prefs.DefaultTemplate() ? "✓" : "")</span><span class="label">@name</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="row">
+                        <label class="lbl" for="x-title">X axis title</label>
+                        <input id="x-title" type="text" value="@st.XTitle" placeholder="@($"automatic{(spec.X is not null ? $": {spec.X}" : "")}")"
+                               title="Leave empty for the automatic title" @onchange="e => UpdateStyle(s => s.XTitle = Blank(e.Value))" />
+                    </div>
+                    <div class="row">
+                        <label class="lbl" for="y-title">Y axis title</label>
+                        <input id="y-title" type="text" value="@st.YTitle" placeholder="@YPlaceholder(spec)"
+                               title="Leave empty for the automatic title" @onchange="e => UpdateStyle(s => s.YTitle = Blank(e.Value))" />
+                    </div>
+                    <div class="row">
+                        <label class="lbl" for="font-size">Text size</label>
+                        <select id="font-size" @onchange="e => UpdateStyle(s => s.FontSize = int.Parse((string)e.Value!, CultureInfo.InvariantCulture))">
+                            @foreach (var size in Choices.FontSizes.Union([st.FontSize]).Order())
+                            {
+                                <option value="@size" selected="@(size == st.FontSize)">@size pt</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row">
+                        <label class="lbl" for="legend-pos">Legend</label>
+                        <select id="legend-pos" title="Automatic: above the plot, or on the right when it has facets"
+                                @onchange="e => UpdateStyle(s => s.LegendPos = (string)e.Value!)">
+                            @foreach (var pos in Choices.LegendPositions)
+                            {
+                                <option value="@pos" selected="@(pos == st.LegendPos)">@LegendLabel(pos)</option>
+                            }
+                        </select>
+                    </div>
+                    @{
+                        var mapped = Choices.GridCharts.Contains(spec.Chart);
+                    }
+                    <div class="row">
+                        <label class="lbl" for="colormap">Color map</label>
+                        <div class="cmap">
+                            <select id="colormap" disabled="@(!mapped)"
+                                    title="@(mapped ? "Heatmap and contour colours, from low to high values" : "Used by heatmap and contour plots")"
+                                    @onchange="e => UpdateStyle(s => s.Colormap = (string)e.Value!)">
+                                @foreach (var name in Choices.Colormaps)
+                                {
+                                    <option value="@name" selected="@(name == st.Colormap)">@ColormapLabels[name]</option>
+                                }
+                            </select>
+                            <span class="cmap-bar @(mapped ? "" : "off")" style="background: @Gradient(st.Colormap)" aria-hidden="true"></span>
+                        </div>
+                    </div>
+                    @Check("Show legend", st.ShowLegend, on => UpdateStyle(s => s.ShowLegend = on))
+                    @Check("Point markers (line chart)", st.Markers, on => UpdateStyle(s => s.Markers = on), spec.Chart == "line")
+                    @Check("Connect points (scatter)", st.ConnectPoints, on => UpdateStyle(s => s.ConnectPoints = on), spec.Chart == "scatter")
+                    @Check("Gridlines", st.Gridlines, on => UpdateStyle(s => s.Gridlines = on))
+                    @Check("Start Y axis at zero", st.YFromZero, on => UpdateStyle(s => s.YFromZero = on))
+                    @Check("Logarithmic Y axis", st.LogY, on => UpdateStyle(s => s.LogY = on))
+                </div>
+            }
+        </div>
+    };
+
+    [Parameter] public int Tick { get; set; }
+
+    private void SetTitle(ChangeEventArgs e) => Update(s => s.Title = ((string?)e.Value ?? "").Trim());
+
+    private bool styleOpen = true;
+    private bool templateMenu;
+    private bool hoverMenu;
+
+    private const string HoverTip = "Extra fields shown when the mouse is over a point. A line, bar, heatmap or contour point "
+                                    + "shows the value of its rows, their range, or the first few values.";
+
+    /// <summary>The chart types with a button each; the others are in the More dialog.</summary>
+    private static readonly string[] PrimaryCharts = Choices.ChartTypes[..4];
+
+    private static readonly Dictionary<string, string> ChartTips = new()
+    {
+        ["scatter"] = "Raw points, Y against X",
+        ["bar"] = "Y aggregated per X value",
+        ["contour"] = "Y aggregated over two numeric fields (X and Rows), as filled contours",
+        ["line"] = "Y aggregated per X value, joined by lines",
+        ["box"] = "Distribution of the raw Y values per X",
+        ["heatmap"] = "Y aggregated per X × Rows cell",
+    };
+
+    private static readonly Dictionary<string, string> ColormapLabels = new()
+    {
+        ["blues"] = "Blues", ["viridis"] = "viridis", ["hot_r"] = "hot_r", ["jet"] = "jet", ["rdbu_r"] = "RdBu_r",
+    };
+
+    /// <summary>A colour map as a CSS gradient, low (left) → high (right).</summary>
+    private static string Gradient(string colormap) =>
+        "linear-gradient(to right, " + string.Join(", ", DataScene.Core.Figures.FigureBuilder.Colormaps[colormap]
+            .Select(s => $"{s.Color} {(s.Pos * 100).ToString("0.####", CultureInfo.InvariantCulture)}%")) + ")";
+
+    private ElementReference pickerFocus;
+    private bool focusPicker;
+
+    private void OpenChartPicker()
+    {
+        Ui.ChartPickerOpen = true;
+        focusPicker = true;
+        Ui.Refresh();
+    }
+
+    private void CloseChartPicker()
+    {
+        Ui.ChartPickerOpen = false;
+        Ui.Refresh();
+    }
+
+    private void PickChart(string kind)
+    {
+        CloseChartPicker();
+        if (State.Spec() is { } spec && spec.Chart != kind) Update(s => s.Chart = kind);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPicker || !Ui.ChartPickerOpen) return;
+        focusPicker = false;
+        await JS.InvokeVoidAsync("ds.focus", pickerFocus);
+    }
+
+    /// <summary>Every chart type as a pictogram: a click picks it and closes the dialog (Esc or ✕: no change).</summary>
+    private RenderFragment ChartPicker(PlotSpec spec) => __builder =>
+    {
+        <div class="overlay" @onclick="CloseChartPicker"></div>
+        <div class="dialog chart-picker" role="dialog" aria-modal="true" aria-labelledby="chart-picker-title">
+            <div class="dh">
+                <h2 id="chart-picker-title">Chart type</h2>
+                <div class="grow"></div>
+                <button type="button" class="icon-btn" aria-label="Close" @onclick="CloseChartPicker">
+                    <Icon Path="@Icons.Close" Size="13" Stroke="1.8" />
+                </button>
+            </div>
+            <div class="db">
+                <div class="picker-grid">
+                    @foreach (var kind in Choices.ChartTypes)
+                    {
+                        var on = spec.Chart == kind;
+                        if (on)
+                        {
+                            <button type="button" class="on" aria-pressed="true" title="@ChartTips[kind]"
+                                    @onclick="() => PickChart(kind)" @ref="pickerFocus">
+                                <Icon Path="@Icons.Charts[kind]" Size="32" Stroke="1.2" />
+                                <b>@ChartLabel(kind)</b>
+                                <span class="tip">@ChartTips[kind]</span>
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" aria-pressed="false" title="@ChartTips[kind]" @onclick="() => PickChart(kind)">
+                                <Icon Path="@Icons.Charts[kind]" Size="32" Stroke="1.2" />
+                                <b>@ChartLabel(kind)</b>
+                                <span class="tip">@ChartTips[kind]</span>
+                            </button>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    };
+
+    /// <summary>
+    /// The fields shown in the hover label: a list of check boxes that stays open while they are ticked. A field no
+    /// longer in the data stays listed, marked missing, until it is unticked.
+    /// </summary>
+    private RenderFragment HoverPicker(PlotSpec spec, List<string> fields) => __builder =>
+    {
+        var names = fields.Concat(spec.Hover.Where(h => !fields.Contains(h))).ToList();
+        var text = spec.Hover.Count > 0 ? string.Join(", ", spec.Hover) : "—";
+        <div class="well">
+            <label class="lbl" for="well-hover" title="@HoverTip">Hover</label>
+            <div class="hover-pick">
+                <button type="button" id="well-hover" class="hover-btn" aria-haspopup="true" aria-expanded="@hoverMenu"
+                        title="@(spec.Hover.Count > 0 ? $"{HoverTip}\n\nShown: {text}" : HoverTip)" @onclick="() => hoverMenu = !hoverMenu">
+                    <span class="txt">@text</span><span class="caret">▾</span>
+                </button>
+                @if (hoverMenu)
+                {
+                    <div class="menu-catcher" @onclick="() => hoverMenu = false"></div>
+                    <div class="menu-pop hover-menu" role="menu">
+                        @foreach (var name in names)
+                        {
+                            var on = spec.Hover.Contains(name);
+                            <button type="button" class="mi" role="menuitemcheckbox" aria-checked="@(on ? "true" : "false")"
+                                    @onclick="() => ToggleHover(name)">
+                                <span class="check">@(on ? "✓" : "")</span>
+                                <span class="label">@(fields.Contains(name) ? name : $"{name} (missing)")</span>
+                            </button>
+                        }
+                        @if (spec.Hover.Count > 0)
+                        {
+                            <div class="sep"></div>
+                            <button type="button" class="mi" @onclick="ClearHover"><span class="check"></span><span class="label">Clear</span></button>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    };
+
+    /// <summary>Tick or untick a hover field; the list keeps the order of the dataset's fields.</summary>
+    private void ToggleHover(string name) => Update(s =>
+    {
+        var (schema, _) = State.Schema(s.Dataset);
+        var fields = schema?.Keys.ToList() ?? [];
+        var chosen = s.Hover.Contains(name) ? s.Hover.Where(h => h != name).ToHashSet() : [.. s.Hover, name];
+        s.Hover = fields.Concat(s.Hover.Where(h => !fields.Contains(h))).Where(chosen.Contains).ToList();
+    });
+
+    private void ClearHover()
+    {
+        hoverMenu = false;
+        Update(s => s.Hover = []);
+    }
+
+    private void ApplyTemplate(ChangeEventArgs e)
+    {
+        if ((string?)e.Value is { Length: > 0 } name && Prefs.AllTemplates().TryGetValue(name, out var tpl))
+            State.ApplyStyle(tpl, name: name);
+    }
+
+    private void ApplyToAll()
+    {
+        templateMenu = false;
+        if (State.Spec() is { } spec) State.ApplyStyle(spec.Style.Template(), State.PlotIds(), Prefs.Matching(spec.Style) ?? "");
+    }
+
+    private async Task SaveTemplate()
+    {
+        templateMenu = false;
+        if (State.Spec() is not { } spec) return;
+        var name = (await DialogService.Prompt("Save style template", "Name (available in every project)", "", "Save"))?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        if (StyleTemplates.IsBuiltin(name))
+        {
+            await DialogService.Inform("Save style template", $"“{name}” is a built-in template. Choose another name.");
+            return;
+        }
+        if (Prefs.UserTemplates().ContainsKey(name) && !await DialogService.Confirm("Save style template", $"Replace the template “{name}”?", "Replace", "Cancel"))
+            return;
+        Prefs.SaveTemplate(name, spec.Style);
+    }
+
+    private async Task DeleteTemplate(string? name)
+    {
+        templateMenu = false;
+        if (name is null || StyleTemplates.IsBuiltin(name)) return;
+        if (await DialogService.Confirm("Delete style template", $"Delete the template “{name}”? Plots keep their style.", "Delete", "Cancel"))
+            Prefs.DeleteTemplate(name);
+    }
+
+    private void SetDefault(string name)
+    {
+        templateMenu = false;
+        Prefs.SetDefaultTemplate(name);
+    }
+
+    private static string ChartLabel(string kind) => char.ToUpperInvariant(kind[0]) + kind[1..];
+
+    private static string LegendLabel(string pos) => pos == "auto" ? "Automatic" : char.ToUpperInvariant(pos[0]) + pos[1..];
+
+    private static string? Blank(object? value) => ((string?)value)?.Trim() is { Length: > 0 } s ? s : null;
+
+    private static string YPlaceholder(PlotSpec spec) =>
+        !string.IsNullOrEmpty(spec.Y) || spec.Agg == "count" ? $"automatic: {DataScene.Core.Pipeline.Prepare.YLabel(spec)}" : "automatic";
+
+    private void Update(Action<PlotSpec> change)
+    {
+        if (State.Spec() is { } spec) State.UpdateSpec(spec.Id, change);
+    }
+
+    private void UpdateStyle(Action<Style> change) => Update(s => change(s.Style));
+
+    private static string? Get(PlotSpec s, string role) => role switch
+    {
+        "x" => s.X, "y" => s.Y, "color" => s.Color, _ => s.Facet,
+    };
+
+    private static void Set(PlotSpec s, string role, string? value)
+    {
+        switch (role)
+        {
+            case "x": s.X = value; break;
+            case "y": s.Y = value; break;
+            case "color": s.Color = value; break;
+            default: s.Facet = value; break;
+        }
+    }
+
+    /// <summary>A field slot: a dropdown that also accepts a field dragged from the Data panel.</summary>
+    private RenderFragment Slot(PlotSpec spec, string role, string label, List<string> options, bool allowNone,
+                                RenderFragment? extra, bool disabled = false) => __builder =>
+    {
+        var current = Get(spec, role);
+        var accepts = !disabled && Drag.Accepts($"slot:{role}");
+        <div class="well @(role == "y" ? "y" : "") @(accepts ? "accepts" : "")" data-drop="@($"slot:{role}")">
+            <label class="lbl" for="@($"well-{role}")">@label</label>
+            <select id="@($"well-{role}")" disabled="@disabled" title="@(role == "facet" && !disabled ? "One panel per value, side by side (up to 6)" : null)"
+                    @onchange="e => State.UpdateSpec(spec.Id, s => Set(s, role, (string?)e.Value is { Length: > 0 } v ? v : null))">
+                @if (allowNone || current is null)
+                {
+                    <option value="" selected="@(current is null)">—</option>
+                }
+                @foreach (var name in options)
+                {
+                    <option value="@name" selected="@(name == current)">@name</option>
+                }
+                @if (current is not null && !options.Contains(current))
+                {
+                    <option value="@current" selected>@current (missing)</option>
+                }
+            </select>
+            @extra
+        </div>
+    };
+
+    private RenderFragment AggSelect(PlotSpec spec, bool raw) => __builder =>
+    {
+        <select aria-label="Aggregation" title="How Y is aggregated for each X / Color combination" disabled="@raw"
+                @onchange="e => Update(s => s.Agg = (string)e.Value!)">
+            @foreach (var agg in Choices.Aggregations)
+            {
+                <option value="@agg" selected="@(agg == spec.Agg)">@agg</option>
+            }
+        </select>
+    };
+
+    private RenderFragment Check(string label, bool value, Action<bool> set, bool enabled = true) => __builder =>
+    {
+        <label class="check @(enabled ? "" : "off")">
+            <input type="checkbox" checked="@value" disabled="@(!enabled)" @onchange="e => set((bool)e.Value!)" />
+            <span>@label</span>
+        </label>
+    };
+
+}
