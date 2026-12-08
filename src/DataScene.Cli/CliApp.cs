@@ -114,7 +114,8 @@ public static class CliApp
         foreach (var x in p.Plots)
         {
             w.Write($"  {x.Id,-4} {x.Chart,-8} {Py.Repr(x.Title)}  x={None(x.X)} y={None(x.Y)} agg={x.Agg} "
-                    + $"color={None(x.Color)} facet={None(x.Facet)}\n");
+                    + $"color={None(x.Color)} facet={None(x.Facet)}"
+                    + (x.Chart == "parcoords" ? $" axes={string.Join(",", x.Axes.Select(a => x.AggregateAxes.Contains(a) ? $"{x.Agg}({a})" : a))}" : "") + "\n");
         }
         return 0;
     }

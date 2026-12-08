@@ -38,7 +38,7 @@
                         }
                     </tr></thead>
                     <tbody>
-                        @for (var r = 0; r < pivot.Index.Count; r++)
+                        @for (var r = 0; r < Math.Min(pivot.Index.Count, MaxPivotRows); r++)
                         {
                             var totalRow = pivot.Index[r] == "All";
                             <tr class="@(totalRow ? "total" : "")">
@@ -85,6 +85,7 @@
 
 @code {
     private const int RefreshDelayMs = 150;
+    private const int MaxPivotRows = 2000;  // shown; Copy and Save as CSV take every row
     private static readonly string[] Shades = ["#ffffff", "#f3f8fe", "#e6f0fc", "#d6e6fa", "#c3daf7"];  // low → high
 
     [Parameter] public int Tick { get; set; }
@@ -159,7 +160,17 @@
         if (Ui.TableCollapsed) return;  // the caption follows the plot; the table is computed when shown
         try
         {
-            if (mode == "pivot")
+            if (mode == "pivot" && spec.Chart == "parcoords")
+            {
+                var data = State.Session!.PlotData(spec.Id);
+                pivot = DataScene.Core.Pipeline.Prepare.LinesTable(data);
+                var keyAxes = data.ParAxes!.Where(a => a.Split).Select(a => a.Field).ToList();
+                var n = data.Lines!.Count;
+                caption = (keyAxes.Count > 0 ? $"Lines: {string.Join(" × ", keyAxes)}" : "Lines: one per row") + $" · Values: {value} · "
+                          + $"{pivot.Index.Count.ToString("N0", CultureInfo.InvariantCulture)} of {n.ToString("N0", CultureInfo.InvariantCulture)} lines selected, largest value first"
+                          + (pivot.Index.Count > MaxPivotRows ? $" (first {MaxPivotRows:N0} shown)" : "");
+            }
+            else if (mode == "pivot")
             {
                 pivot = State.Session!.Pivot(spec.Id);
                 shade = ShadeRange(pivot);

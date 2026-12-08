@@ -346,3 +346,5 @@ code { font: 12px Consolas, "Cascadia Mono", monospace; }
 .hover-menu { top: 31px; left: auto; right: 0; min-width: 100%; max-height: 360px; overflow-y: auto; }
 .hover-menu .mi { gap: 8px; }
 .hover-menu .mi .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Parallel coordinates: the per-axis option under a ticked axis in the Axes menu */
+.menu-pop .mi.sub .label { padding-left: 14px; color: #52514e; font-size: 0.92em; }

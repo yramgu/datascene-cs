@@ -27,6 +27,7 @@
         var fields = schema?.Keys.ToList() ?? [];
         var numeric = schema?.Values.Where(f => f.IsNumber).Select(f => f.Name).ToList() ?? [];
         var raw = spec.Chart is "scatter" or "box";
+        var par = spec.Chart == "parcoords";
         <div class="stack">
             <label class="lbl" for="plot-title">Title</label>
             <input id="plot-title" type="text" placeholder="Plot title" value="@spec.Title" @onchange="SetTitle" />
@@ -69,26 +70,39 @@
 
         <div class="stack">
             <h3 style="margin-bottom: 2px">Fields</h3>
-            @Slot(spec, "x", "X", fields, allowNone: spec.X is null, extra: null)
-            @Slot(spec, "y", "Y", numeric, allowNone: spec.Agg == "count" || numeric.Count == 0, extra: AggSelect(spec, raw))
-            @if (raw)
+            @if (par)
             {
-                <div class="note">@(spec.Chart == "scatter" ? "Scatter plots show raw points, no aggregation" : "Box plots show the distribution of the raw values")</div>
+                @AxesPicker(spec, fields)
+                @Slot(spec, "y", "Value", numeric, allowNone: spec.Agg == "count" || numeric.Count == 0, extra: AggSelect(spec, false))
+                <div class="note">One line per combination of the axes' values; Value, and the number axes set to
+                    aggregate per line, are aggregated over its rows. Value colours the line. Drag along an axis to
+                    select lines, drag an axis title to move it.</div>
+                @if (spec.Brushes.Count > 0)
+                {
+                    <button type="button" class="btn" title="Show every line again" @onclick="() => Update(s => s.Brushes = [])">Clear selection</button>
+                }
             }
-            @{
+            else
+            {
                 var gridChart = Choices.GridCharts.Contains(spec.Chart);
+                @Slot(spec, "x", "X", fields, allowNone: spec.X is null, extra: null)
+                @Slot(spec, "y", "Y", numeric, allowNone: spec.Agg == "count" || numeric.Count == 0, extra: AggSelect(spec, raw))
+                if (raw)
+                {
+                    <div class="note">@(spec.Chart == "scatter" ? "Scatter plots show raw points, no aggregation" : "Box plots show the distribution of the raw values")</div>
+                }
+                @Slot(spec, "color", gridChart ? "Rows" : "Color", fields, allowNone: true, extra: null)
+                @Slot(spec, "facet", "Facet", fields, allowNone: true, extra: null, disabled: gridChart)
+                if (spec.Chart == "contour")
+                {
+                    <div class="note">A contour plot needs numbers for X and Rows (the vertical axis), and uses no facets</div>
+                }
+                else if (gridChart)
+                {
+                    <div class="note">A heatmap uses Rows instead of facets</div>
+                }
+                @HoverPicker(spec, fields)
             }
-            @Slot(spec, "color", gridChart ? "Rows" : "Color", fields, allowNone: true, extra: null)
-            @Slot(spec, "facet", "Facet", fields, allowNone: true, extra: null, disabled: gridChart)
-            @if (spec.Chart == "contour")
-            {
-                <div class="note">A contour plot needs numbers for X and Rows (the vertical axis), and uses no facets</div>
-            }
-            else if (gridChart)
-            {
-                <div class="note">A heatmap uses Rows instead of facets</div>
-            }
-            @HoverPicker(spec, fields)
         </div>
 
         <div class="stack" style="gap: 8px">
@@ -145,7 +159,7 @@
                     </div>
                     <div class="row">
                         <label class="lbl" for="x-title">X axis title</label>
-                        <input id="x-title" type="text" value="@st.XTitle" placeholder="@($"automatic{(spec.X is not null ? $": {spec.X}" : "")}")"
+                        <input id="x-title" type="text" value="@st.XTitle" disabled="@par" placeholder="@($"automatic{(spec.X is not null ? $": {spec.X}" : "")}")"
                                title="Leave empty for the automatic title" @onchange="e => UpdateStyle(s => s.XTitle = Blank(e.Value))" />
                     </div>
                     <div class="row">
@@ -164,7 +178,7 @@
                     </div>
                     <div class="row">
                         <label class="lbl" for="legend-pos">Legend</label>
-                        <select id="legend-pos" title="Automatic: above the plot, or on the right when it has facets"
+                        <select id="legend-pos" disabled="@par" title="Automatic: above the plot, or on the right when it has facets"
                                 @onchange="e => UpdateStyle(s => s.LegendPos = (string)e.Value!)">
                             @foreach (var pos in Choices.LegendPositions)
                             {
@@ -173,13 +187,13 @@
                         </select>
                     </div>
                     @{
-                        var mapped = Choices.GridCharts.Contains(spec.Chart);
+                        var mapped = Choices.GridCharts.Contains(spec.Chart) || par;
                     }
                     <div class="row">
                         <label class="lbl" for="colormap">Color map</label>
                         <div class="cmap">
                             <select id="colormap" disabled="@(!mapped)"
-                                    title="@(mapped ? "Heatmap and contour colours, from low to high values" : "Used by heatmap and contour plots")"
+                                    title="@(mapped ? "Colours from low to high values" : "Used by heatmap, contour and parallel coordinates plots")"
                                     @onchange="e => UpdateStyle(s => s.Colormap = (string)e.Value!)">
                                 @foreach (var name in Choices.Colormaps)
                                 {
@@ -189,12 +203,12 @@
                             <span class="cmap-bar @(mapped ? "" : "off")" style="background: @Gradient(st.Colormap)" aria-hidden="true"></span>
                         </div>
                     </div>
-                    @Check("Show legend", st.ShowLegend, on => UpdateStyle(s => s.ShowLegend = on))
+                    @Check(par ? "Show colour scale" : "Show legend", st.ShowLegend, on => UpdateStyle(s => s.ShowLegend = on))
                     @Check("Point markers (line chart)", st.Markers, on => UpdateStyle(s => s.Markers = on), spec.Chart == "line")
                     @Check("Connect points (scatter)", st.ConnectPoints, on => UpdateStyle(s => s.ConnectPoints = on), spec.Chart == "scatter")
-                    @Check("Gridlines", st.Gridlines, on => UpdateStyle(s => s.Gridlines = on))
-                    @Check("Start Y axis at zero", st.YFromZero, on => UpdateStyle(s => s.YFromZero = on))
-                    @Check("Logarithmic Y axis", st.LogY, on => UpdateStyle(s => s.LogY = on))
+                    @Check("Gridlines", st.Gridlines, on => UpdateStyle(s => s.Gridlines = on), !par)
+                    @Check("Start Y axis at zero", st.YFromZero, on => UpdateStyle(s => s.YFromZero = on), !par)
+                    @Check("Logarithmic Y axis", st.LogY, on => UpdateStyle(s => s.LogY = on), !par)
                 </div>
             }
         </div>
@@ -207,6 +221,7 @@
     private bool styleOpen = true;
     private bool templateMenu;
     private bool hoverMenu;
+    private bool axesMenu;
 
     private const string HoverTip = "Extra fields shown when the mouse is over a point. A line, bar, heatmap or contour point "
                                     + "shows the value of its rows, their range, or the first few values.";
@@ -222,6 +237,7 @@
         ["line"] = "Y aggregated per X value, joined by lines",
         ["box"] = "Distribution of the raw Y values per X",
         ["heatmap"] = "Y aggregated per X × Rows cell",
+        ["parcoords"] = "One line per combination of several fields, across one axis per field, coloured by a value",
     };
 
     private static readonly Dictionary<string, string> ColormapLabels = new()
@@ -342,6 +358,65 @@
         </div>
     };
 
+    /// <summary>
+    /// Parallel coordinates axes: check boxes in a menu that stays open. A ticked field goes to the right end;
+    /// the axes move by dragging their titles in the plot. Also accepts a field dragged from the Data panel.
+    /// </summary>
+    private RenderFragment AxesPicker(PlotSpec spec, List<string> fields) => __builder =>
+    {
+        var names = fields.Concat(spec.Axes.Where(a => !fields.Contains(a))).ToList();  // stays put while ticking
+        var (schema, _) = State.Schema(spec.Dataset);
+        bool IsNumber(string f) => schema is not null && schema.TryGetValue(f, out var info) && info.IsNumber;
+        bool Pooled(string f) => spec.AggregateAxes.Contains(f) && IsNumber(f);
+        var text = spec.Axes.Count > 0 ? string.Join(", ", spec.Axes.Select(a => Pooled(a) ? $"{spec.Agg}({a})" : a)) : "—";
+        var accepts = Drag.Accepts("slot:axes");
+        <div class="well @(accepts ? "accepts" : "")" data-drop="slot:axes">
+            <label class="lbl" for="well-axes" title="The fields drawn as vertical axes, left to right">Axes</label>
+            <div class="hover-pick">
+                <button type="button" id="well-axes" class="hover-btn" aria-haspopup="true" aria-expanded="@axesMenu"
+                        title="@($"Axes, left to right: {text}")" @onclick="() => axesMenu = !axesMenu">
+                    <span class="txt">@text</span><span class="caret">▾</span>
+                </button>
+                @if (axesMenu)
+                {
+                    <div class="menu-catcher" @onclick="() => axesMenu = false"></div>
+                    <div class="menu-pop hover-menu" role="menu">
+                        @foreach (var name in names)
+                        {
+                            var on = spec.Axes.Contains(name);
+                            <button type="button" class="mi" role="menuitemcheckbox" aria-checked="@(on ? "true" : "false")"
+                                    @onclick="() => ToggleAxis(name)">
+                                <span class="check">@(on ? "✓" : "")</span>
+                                <span class="label">@(fields.Contains(name) ? name : $"{name} (missing)")</span>
+                            </button>
+                            if (on && IsNumber(name))
+                            {
+                                var pooled = Pooled(name);
+                                <button type="button" class="mi sub" role="menuitemcheckbox" aria-checked="@(pooled ? "true" : "false")"
+                                        title="@($"On: the axis shows the {spec.Agg} of {name} over each line's rows. Off: {name} splits the lines, one per value.")"
+                                        @onclick="() => TogglePooled(name)">
+                                    <span class="check"></span>
+                                    <span class="label">@(pooled ? "☑" : "☐") aggregate per line</span>
+                                </button>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    };
+
+    private void ToggleAxis(string name) => Update(s =>
+    {
+        if (s.Axes.Contains(name)) s.RemoveAxis(name);
+        else s.AddAxis(name, State.Schema(s.Dataset).Item1 is { } schema && schema.TryGetValue(name, out var f)
+                             && DataScene.Core.Pipeline.Prepare.AggregatesByDefault(f));
+    });
+
+    /// <summary>A number axis: aggregate it over each line's rows, or let it split the lines.</summary>
+    private void TogglePooled(string name) => Update(s =>
+        s.AggregateAxes = s.AggregateAxes.Contains(name) ? s.AggregateAxes.Where(a => a != name).ToList() : [.. s.AggregateAxes, name]);
+
     /// <summary>Tick or untick a hover field; the list keeps the order of the dataset's fields.</summary>
     private void ToggleHover(string name) => Update(s =>
     {
@@ -399,7 +474,7 @@
         Prefs.SetDefaultTemplate(name);
     }
 
-    private static string ChartLabel(string kind) => char.ToUpperInvariant(kind[0]) + kind[1..];
+    private static string ChartLabel(string kind) => kind == "parcoords" ? "Parallel" : char.ToUpperInvariant(kind[0]) + kind[1..];
 
     private static string LegendLabel(string pos) => pos == "auto" ? "Automatic" : char.ToUpperInvariant(pos[0]) + pos[1..];
 

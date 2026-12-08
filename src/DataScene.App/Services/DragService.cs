@@ -39,6 +39,10 @@ public sealed class DragService(ProjectState state, UiState ui)
         return role == "y" ? schema.Values.Where(f => f.IsNumber).Select(f => f.Name).ToList() : schema.Keys.ToList();
     }
 
+    private bool AggregatesByDefault(string dataset, string field) =>
+        state.Schema(dataset).Item1 is { } schema && schema.TryGetValue(field, out var f)
+        && DataScene.Core.Pipeline.Prepare.AggregatesByDefault(f);
+
     public bool Accepts(string target)
     {
         if (target.StartsWith("tab:", StringComparison.Ordinal)) return DraggingTab is not null;
@@ -100,6 +104,7 @@ public sealed class DragService(ProjectState state, UiState ui)
                     case "x": s.X = field; break;
                     case "y": s.Y = field; break;
                     case "color": s.Color = field; break;
+                    case "axes": s.AddAxis(field, AggregatesByDefault(s.Dataset, field)); break;
                     default: s.Facet = field; break;
                 }
             });

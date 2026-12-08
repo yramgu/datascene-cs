@@ -140,7 +140,7 @@ public partial class AppTests : BunitContext
         var cut = RenderDemo();
         Assert.Equal(["Scatter", "Bar", "Contour", "Line", "More"], cut.FindAll(".charts button").Select(b => b.TextContent.Trim()));
         ButtonWithText(cut, ".charts button", "More").Click();
-        Assert.Equal(["Scatter", "Bar", "Contour", "Line", "Box", "Heatmap"],
+        Assert.Equal(["Scatter", "Bar", "Contour", "Line", "Box", "Heatmap", "Parallel"],
                      cut.FindAll(".chart-picker .picker-grid button b").Select(b => b.TextContent));
         Assert.Equal("Line", cut.Find(".picker-grid button.on b").TextContent);  // the plot's type
         cut.FindAll(".picker-grid button").First(b => b.QuerySelector("b")!.TextContent == "Heatmap").Click();
@@ -160,6 +160,33 @@ public partial class AppTests : BunitContext
         Assert.Equal("contour", state.Spec("p1")!.Chart);
         Assert.Equal("More", cut.Find(".charts button.more").TextContent.Trim());
         Assert.True(cut.Find("#well-facet").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Parallel_coordinates_take_axes_and_a_value_instead_of_x_color_and_facet()
+    {
+        var cut = RenderDemo();
+        ButtonWithText(cut, ".charts button", "More").Click();
+        cut.FindAll(".picker-grid button").First(b => b.QuerySelector("b")!.TextContent == "Parallel").Click();
+        Assert.Equal("parcoords", state.Spec("p1")!.Chart);
+        Assert.Equal("Parallel…", cut.Find(".charts button.more").TextContent.Trim());
+        Assert.Empty(cut.FindAll("#well-x"));
+        Assert.Empty(cut.FindAll("#well-color"));
+        Assert.Empty(cut.FindAll("#well-facet"));
+        Assert.Equal("Value", cut.Find("label[for=well-y]").TextContent);
+        Assert.False(cut.Find("#colormap").HasAttribute("disabled"));
+
+        cut.Find("#well-axes").Click();
+        var fields = cut.FindAll(".hover-menu .mi .label").Select(e => e.TextContent).ToList();
+        cut.FindAll(".hover-menu .mi")[1].Click();
+        cut.FindAll(".hover-menu .mi")[0].Click();
+        Assert.Equal([fields[1], fields[0]], state.Spec("p1")!.Axes);  // in the order ticked
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent == "Clear selection");
+
+        state.UpdateSpec("p1", s => s.Brushes = [new Brush { Field = fields[0], Values = [] }]);
+        cut.FindAll(".hover-menu .mi").First(b => b.TextContent.Contains(fields[0])).Click();  // unticking drops its brush
+        Assert.Equal([fields[1]], state.Spec("p1")!.Axes);
+        Assert.Empty(state.Spec("p1")!.Brushes);
     }
 
     [Fact]

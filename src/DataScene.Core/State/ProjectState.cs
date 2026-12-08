@@ -20,14 +20,14 @@ namespace DataScene.Core.State;
 public sealed class ProjectState
 {
     private static readonly string[] SpecKeys =
-        ["dataset", "title", "chart", "x", "y", "agg", "color", "facet", "filters", "hidden", "hover", "style"];
+        ["dataset", "title", "chart", "x", "y", "agg", "color", "facet", "filters", "hidden", "hover", "axes", "aggregate_axes", "brushes", "style"];
 
     private static readonly Dictionary<string, string> EditNames = new()
     {
         ["title"] = "Rename plot", ["chart"] = "Change chart type", ["x"] = "Set X", ["y"] = "Set Y",
         ["agg"] = "Change aggregation", ["color"] = "Set Color", ["facet"] = "Set Facet",
         ["dataset"] = "Change dataset", ["filters"] = "Change plot filters", ["hidden"] = "Show or hide a series",
-        ["hover"] = "Change hover fields", ["style"] = "Change style",
+        ["hover"] = "Change hover fields", ["axes"] = "Change axes", ["aggregate_axes"] = "Change axis aggregation", ["brushes"] = "Select lines", ["style"] = "Change style",
     };
 
     private bool forcedDirty;   // a restored autosave is unsaved although nothing was undoable yet
@@ -383,6 +383,9 @@ public sealed class ProjectState
         change(updated);
         bool Same(string key) => JsonNode.DeepEquals(spec.ToJson()[key], updated.ToJson()[key]);
         if (updated.Color != spec.Color && Same("hidden")) updated.Hidden = [];
+        // A new value or aggregation moves the lines on the aggregated axes: their brushes no longer mean the same.
+        if ((updated.Y != spec.Y || updated.Agg != spec.Agg) && Same("brushes"))
+            updated.Brushes = updated.Brushes.Where(x => x.Field != "" && !updated.AggregateAxes.Contains(x.Field)).ToList();
         if (updated.Dataset != spec.Dataset)
         {
             var (schema, _) = Schema(updated.Dataset);
@@ -394,6 +397,9 @@ public sealed class ProjectState
             if (Same("filters")) updated.Filters = [];
             if (Same("hidden")) updated.Hidden = [];
             if (Same("hover")) updated.Hover = updated.Hover.Where(h => schema is not null && schema.ContainsKey(h)).ToList();
+            if (Same("axes")) updated.Axes = updated.Axes.Where(a => schema is not null && schema.ContainsKey(a)).ToList();
+            if (Same("aggregate_axes")) updated.AggregateAxes = updated.AggregateAxes.Where(updated.Axes.Contains).ToList();
+            if (Same("brushes")) updated.Brushes = [];
         }
         var before = spec.ToJson();
         var after = updated.ToJson();
@@ -412,6 +418,9 @@ public sealed class ProjectState
             spec.Filters = updated.Filters;
             spec.Hidden = updated.Hidden;
             spec.Hover = updated.Hover;
+            spec.Axes = updated.Axes;
+            spec.AggregateAxes = updated.AggregateAxes;
+            spec.Brushes = updated.Brushes;
             spec.Style = updated.Style;
             if (changed.Contains("title")) PlotsChanged?.Invoke();
             SpecChanged?.Invoke(plotId);
@@ -579,6 +588,41 @@ public sealed class ProjectState
         }
         var hidden = spec.Hidden.Contains(key) ? spec.Hidden.Where(h => h != key).ToList() : [.. spec.Hidden, key];
         UpdateSpec(plotId, s => s.Hidden = hidden);
+    }
+
+    /// <summary>
+    /// A parallel coordinates plot reports its axes as the page shows them: their order (fields; "" = the value
+    /// axis) and the ranges brushed on each, in axis units. A category axis keeps the keys its ranges cover. The
+    /// value axis always stays last.
+    /// </summary>
+    public void ParcoordsChanged(string plotId, IReadOnlyList<string> order, IReadOnlyDictionary<string, List<(double Lo, double Hi)>> ranges)
+    {
+        var spec = Spec(plotId);
+        if (spec is null || spec.Chart != "parcoords" || Session is null) return;
+        List<DataScene.Core.Pipeline.ParAxis> axes;
+        try
+        {
+            axes = Session.PlotData(plotId).ParAxes!;
+        }
+        catch (Exception)
+        {
+            return;  // the plot cannot be drawn: nothing on the page to report
+        }
+        var brushes = new List<Brush>();
+        foreach (var axis in axes)
+        {
+            if (!ranges.TryGetValue(axis.Field, out var r) || r.Count == 0) continue;
+            brushes.Add(axis.Keys is { } keys
+                ? new Brush { Field = axis.Field, Values = keys.Where((_, i) => r.Any(x => i >= x.Lo && i <= x.Hi)).ToList() }
+                : new Brush { Field = axis.Field, Ranges = [.. r] });
+        }
+        var moved = order.Where(f => f.Length > 0 && spec.Axes.Contains(f)).ToList();
+        var axesOrder = moved.Concat(spec.Axes.Where(a => !moved.Contains(a))).ToList();  // axes not drawn keep their place at the end
+        UpdateSpec(plotId, s =>
+        {
+            s.Axes = axesOrder;
+            s.Brushes = brushes;
+        }, text: axesOrder.SequenceEqual(spec.Axes) ? "Select lines" : "Move axis");
     }
 
     // ---- style templates ----

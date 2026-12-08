@@ -71,6 +71,21 @@ window.ds = (() => {
       return false;
     });
     c.gd.on("plotly_legenddoubleclick", () => false);
+    // Parallel coordinates: a brush (drag along an axis) or an axis move restyles the trace. C# keeps both in the
+    // plot settings, so they survive the next redraw and the table lists the selected lines.
+    c.gd.on("plotly_restyle", () => {
+      const t = c.gd.data && c.gd.data[0];
+      if (!t || t.type !== "parcoords") return;
+      const dims = t.dimensions || [];
+      const ranges = {};
+      for (const d of dims) {
+        let cr = d.constraintrange;
+        if (!cr || !cr.length) continue;
+        if (!Array.isArray(cr[0])) cr = [cr];
+        ranges[d.name || ""] = cr.map((r) => [r[0], r[1]]);
+      }
+      dotnet.invokeMethodAsync("OnParcoords", id, JSON.stringify({ order: dims.map((d) => d.name || ""), ranges }));
+    });
     c.bound = true;
   }
 

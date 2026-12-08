@@ -75,6 +75,7 @@ public static class FigureBuilder
                 "box" => Box(data, colors),
                 "scatter" => Scatter(data, colors),
                 "contour" => Contour(data),
+                "parcoords" => Parcoords(data),
                 _ => Heatmap(data),
             };
             fig = new JsonObject { ["data"] = traces, ["layout"] = layout, ["config"] = Config() };
@@ -97,6 +98,7 @@ public static class FigureBuilder
     private static void Highlight(JsonObject fig, PlotData data, string field, string value)
     {
         var spec = data.Spec;
+        if (spec.Chart == "parcoords") return;  // its lines are not clicked: never a cross-filter source
         if (field == spec.Color && !Choices.GridCharts.Contains(spec.Chart))
         {
             foreach (var t in fig["data"]!.AsArray())
@@ -625,6 +627,126 @@ public static class FigureBuilder
         return (new JsonArray(trace), layout);
     }
 
+    public const string Unselected = "#d3d2cc";  // parcoords lines outside the brushes
+    public const int MaxAxisTicks = 25;  // a number axis that splits the lines labels each of up to this many values
+
+    /// <summary>
+    /// Parallel coordinates: one vertical axis per field, a line per combination of the category axes, coloured by
+    /// the value axis (last). Brushes become constraint ranges; the page reports new ones and axis moves back.
+    /// </summary>
+    private static (JsonArray, JsonObject) Parcoords(PlotData data)
+    {
+        var spec = data.Spec;
+        var style = spec.Style;
+        var fs = style.FontSize;
+        var axes = data.ParAxes!;
+        var lines = data.Lines!;
+        var dims = new JsonArray();
+        for (var a = 0; a < axes.Count; a++)
+        {
+            var axis = axes[a];
+            var d = new JsonObject
+            {
+                ["label"] = axis.Label, ["name"] = axis.Field, ["values"] = Nums(lines.Select(l => l.Coords[a])),
+            };
+            var brush = spec.Brushes.FirstOrDefault(b => b.Field == axis.Field);
+            if (axis.Keys is { } keys)
+            {
+                d["tickvals"] = new JsonArray(Enumerable.Range(0, keys.Count).Select(i => (JsonNode?)i).ToArray());
+                d["ticktext"] = Arr(ShortKeys(keys));
+                d["range"] = new JsonArray(-0.3, keys.Count - 0.7);
+                if (brush?.Values is { } chosen) d["constraintrange"] = Constraint(KeyRuns(keys, chosen));
+            }
+            else
+            {
+                var present = lines.Select(l => l.Coords[a]).Where(v => !double.IsNaN(v)).ToList();
+                if (present.Count > 0 && present.Min() == present.Max())  // one value: centre it
+                    d["range"] = new JsonArray(present[0] - 1, present[0] + 1);
+                var distinct = present.Distinct().Order().ToList();
+                if (axis.Split && distinct.Count is > 1 and <= MaxAxisTicks)  // a swept setting: a tick per value
+                {
+                    d["tickvals"] = Nums(distinct);
+                    d["ticktext"] = Arr(distinct.Select(Keys.FormatNumber));
+                }
+                if (brush is { Values: null, Ranges.Count: > 0 }) d["constraintrange"] = Constraint(brush.Ranges);
+            }
+            dims.Add(d);
+        }
+        var values = lines.Select(l => l.Value).Where(v => !double.IsNaN(v)).ToList();
+        var line = new JsonObject
+        {
+            ["color"] = Nums(lines.Select(l => l.Value)), ["colorscale"] = Colorscale(style.Colormap),
+            ["showscale"] = style.ShowLegend,
+            ["colorbar"] = new JsonObject
+            {
+                ["title"] = new JsonObject { ["text"] = data.YLabel, ["side"] = "right" }, ["thickness"] = 12, ["outlinewidth"] = 0,
+            },
+        };
+        if (values.Count > 0)
+        {
+            line["cmin"] = values.Min();
+            line["cmax"] = values.Max();
+        }
+        var trace = new JsonObject
+        {
+            ["type"] = "parcoords", ["dimensions"] = dims, ["line"] = line,
+            ["unselected"] = new JsonObject { ["line"] = new JsonObject { ["color"] = Unselected, ["opacity"] = 0.35 } },
+            ["labelfont"] = new JsonObject { ["size"] = fs, ["color"] = Ink },
+            ["tickfont"] = new JsonObject { ["size"] = fs - 1, ["color"] = "#52514e" },
+            ["rangefont"] = new JsonObject { ["size"] = fs - 2, ["color"] = "#8a8984" },
+        };
+        var layout = new JsonObject
+        {
+            ["title"] = new JsonObject
+            {
+                ["text"] = spec.Title, ["x"] = 0, ["xref"] = "paper", ["xanchor"] = "left",
+                ["font"] = new JsonObject { ["size"] = fs + 3 },
+            },
+            ["font"] = new JsonObject { ["family"] = "Segoe UI, system-ui, sans-serif", ["size"] = fs, ["color"] = Ink },
+            ["paper_bgcolor"] = "#ffffff", ["plot_bgcolor"] = "#ffffff",
+            ["margin"] = new JsonObject { ["l"] = 80, ["r"] = 40, ["t"] = 104 + 2 * (fs - 12), ["b"] = 32 },
+            ["showlegend"] = false,
+        };
+        return (new JsonArray(trace), layout);
+    }
+
+    /// <summary>Plotly's constraintrange: one [lo, hi], or a list of them.</summary>
+    private static JsonArray Constraint(IReadOnlyList<(double Lo, double Hi)> ranges) =>
+        ranges.Count == 1
+            ? new JsonArray(ranges[0].Lo, ranges[0].Hi)
+            : new JsonArray(ranges.Select(r => (JsonNode?)new JsonArray(r.Lo, r.Hi)).ToArray());
+
+    /// <summary>The chosen keys of a category axis as ranges around their positions, neighbours merged.</summary>
+    private static List<(double, double)> KeyRuns(List<string> keys, List<string> chosen)
+    {
+        var on = chosen.ToHashSet();
+        var runs = new List<(double, double)>();
+        for (var i = 0; i < keys.Count; i++)
+        {
+            if (!on.Contains(keys[i])) continue;
+            var j = i;
+            while (j + 1 < keys.Count && on.Contains(keys[j + 1])) j++;
+            runs.Add((i - 0.25, j + 0.25));
+            i = j;
+        }
+        // Nothing chosen is still a selection (no line passes): a range away from every key.
+        return runs.Count > 0 ? runs : [(-0.3, -0.29)];
+    }
+
+    /// <summary>
+    /// Tick labels of a category axis without the "_"-separated parts all its keys share, so that long names (e.g.
+    /// NR_UL_FDD_DFT_005M0_QPSK_…) fit beside the axis. Kept whole when that would make two labels equal.
+    /// </summary>
+    internal static List<string> ShortKeys(List<string> keys)
+    {
+        if (keys.Count < 2 || keys.Any(k => !k.Contains('_'))) return keys;
+        var parts = keys.Select(k => k.Split('_')).ToList();
+        var common = parts.Skip(1).Aggregate(parts[0].ToHashSet(), (set, p) => { set.IntersectWith(p); return set; });
+        if (common.Count == 0) return keys;
+        var shorter = parts.Select((p, i) => string.Join("_", p.Where(t => !common.Contains(t))) is { Length: > 0 } s ? s : keys[i]).ToList();
+        return shorter.Distinct().Count() == keys.Count ? shorter : keys;
+    }
+
     /// <summary>A blank plot showing a message (no data, or what is missing to draw the plot).</summary>
     public static JsonObject MessageFigure(string title, string message) => new()
     {
@@ -660,7 +782,10 @@ public static class FigureBuilder
         font["size"] = small;
         layout["font"] = font;
         if (layout["title"] is JsonObject title) title["font"] = new JsonObject { ["size"] = small + 2 };
-        layout["margin"] = new JsonObject { ["l"] = 48, ["r"] = 8, ["t"] = 44 + 2 * (small - 11), ["b"] = 40 };
+        var par = copy["data"] is JsonArray { Count: > 0 } traces && traces[0]?["type"]?.GetValue<string>() == "parcoords";
+        layout["margin"] = par  // parcoords: the axis titles sit above the axes, under the plot title
+            ? new JsonObject { ["l"] = 56, ["r"] = 24, ["t"] = 80 + 2 * (small - 11), ["b"] = 24 }
+            : new JsonObject { ["l"] = 48, ["r"] = 8, ["t"] = 44 + 2 * (small - 11), ["b"] = 40 };
         if (layout["legend"] is JsonObject legend)
         {
             legend.Remove("xref");

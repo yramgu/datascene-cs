@@ -8,7 +8,7 @@ namespace DataScene.Core.Spec;
 public static class Choices
 {
     public const int SchemaVersion = 1;
-    public static readonly string[] ChartTypes = ["scatter", "bar", "contour", "line", "box", "heatmap"];  // the chart buttons' order
+    public static readonly string[] ChartTypes = ["scatter", "bar", "contour", "line", "box", "heatmap", "parcoords"];  // the chart buttons' order
 
     /// <summary>X × Rows (the colour field) grid of one value: no facets, no legend.</summary>
     public static readonly string[] GridCharts = ["heatmap", "contour"];
@@ -73,6 +73,48 @@ public sealed class Filter
     }
 
     public Filter Copy() => FromJson(ToJson());
+}
+
+/// <summary>
+/// A selection on one axis of a parallel coordinates plot, made by dragging along the axis. A category axis keeps
+/// the chosen keys (<see cref="Values"/>), a number axis its ranges. <see cref="Field"/> "" is the value axis (Y).
+/// </summary>
+public sealed class Brush
+{
+    public required string Field { get; set; }
+    public List<string>? Values { get; set; }  // null on a number axis
+    public List<(double Lo, double Hi)> Ranges { get; set; } = [];
+
+    public JsonObject ToJson()
+    {
+        var d = new JsonObject { ["field"] = Field };
+        if (Values is not null) d["values"] = new JsonArray(Values.Select(v => (JsonNode?)v).ToArray());
+        else d["ranges"] = new JsonArray(Ranges.Select(r => (JsonNode?)new JsonArray(r.Lo, r.Hi)).ToArray());
+        return d;
+    }
+
+    public static Brush FromJson(JsonNode? node)
+    {
+        var d = RequireKeys(node, "brush", "field");
+        var b = new Brush { Field = d["field"] is JsonValue f && f.TryGetValue<string>(out var s) ? s : throw new SpecError("brush field must be a string") };
+        if (d.TryGetPropertyValue("values", out var values)) b.Values = List(values, "brush values").Select(Py.Str).ToList();
+        else
+        {
+            foreach (var r in List(Get(d, "ranges", new JsonArray()), "brush ranges"))
+            {
+                if (r is not JsonArray { Count: 2 } pair || !TryNumber(pair[0], out var lo) || !TryNumber(pair[1], out var hi))
+                    throw new SpecError("a brush range must be a list of two numbers");
+                b.Ranges.Add((Math.Min(lo, hi), Math.Max(lo, hi)));
+            }
+        }
+        return b;
+    }
+
+    private static bool TryNumber(JsonNode? n, out double v)
+    {
+        v = 0;
+        return n is JsonValue jv && !jv.TryGetValue<string>(out _) && !jv.TryGetValue<bool>(out _) && jv.TryGetValue(out v);
+    }
 }
 
 public sealed class Style
@@ -166,6 +208,16 @@ public sealed class PlotSpec
     public List<Filter> Filters { get; set; } = [];
     public List<string> Hidden { get; set; } = [];  // colour values hidden from the plot (legend toggles)
     public List<string> Hover { get; set; } = [];   // extra fields shown in the hover label
+
+    /// <summary>Parallel coordinates: the axes before the value axis (Y), left to right.</summary>
+    public List<string> Axes { get; set; } = [];
+
+    /// <summary>Parallel coordinates: number axes aggregated over each line's rows instead of splitting the lines.</summary>
+    public List<string> AggregateAxes { get; set; } = [];
+
+    /// <summary>Parallel coordinates: the axis selections; only lines inside every one are kept.</summary>
+    public List<Brush> Brushes { get; set; } = [];
+
     public Style Style { get; set; } = new();
 
     public JsonObject ToJson()
@@ -179,6 +231,9 @@ public sealed class PlotSpec
         };
         // Written only when used, so that older versions of either app read the file unchanged.
         if (Hover.Count > 0) d["hover"] = new JsonArray(Hover.Select(h => (JsonNode?)h).ToArray());
+        if (Axes.Count > 0) d["axes"] = new JsonArray(Axes.Select(a => (JsonNode?)a).ToArray());
+        if (AggregateAxes.Count > 0) d["aggregate_axes"] = new JsonArray(AggregateAxes.Select(a => (JsonNode?)a).ToArray());
+        if (Brushes.Count > 0) d["brushes"] = new JsonArray(Brushes.Select(b => (JsonNode?)b.ToJson()).ToArray());
         d["style"] = Style.ToJson();
         return d;
     }
@@ -201,12 +256,31 @@ public sealed class PlotSpec
         spec.Filters = List(Get(d, "filters", new JsonArray()), "filters").Select(Filter.FromJson).ToList();
         spec.Hidden = List(Get(d, "hidden", new JsonArray()), "hidden").Select(Py.Str).ToList();
         spec.Hover = List(Get(d, "hover", new JsonArray()), "hover").Select(h => Str(h, "hover field")).ToList();
+        spec.Axes = List(Get(d, "axes", new JsonArray()), "axes").Select(a => Str(a, "axis field")).ToList();
+        spec.AggregateAxes = List(Get(d, "aggregate_axes", new JsonArray()), "aggregate_axes").Select(a => Str(a, "axis field")).ToList();
+        spec.Brushes = List(Get(d, "brushes", new JsonArray()), "brushes").Select(Brush.FromJson).ToList();
         spec.Style = Style.FromJson(Get(d, "style", new JsonObject()));
         CheckChoice(chart, Choices.ChartTypes, "chart type");
         CheckChoice(agg, Choices.Aggregations, "aggregation");
         spec.Chart = ChoiceValue(chart);
         spec.Agg = ChoiceValue(agg);
         return spec;
+    }
+
+    /// <summary>Parallel coordinates: add an axis at the right end (aggregated per line, or splitting the lines).</summary>
+    public void AddAxis(string field, bool aggregate)
+    {
+        if (Axes.Contains(field)) return;
+        Axes = [.. Axes, field];
+        if (aggregate && !AggregateAxes.Contains(field)) AggregateAxes = [.. AggregateAxes, field];
+    }
+
+    /// <summary>Parallel coordinates: remove an axis with its aggregation setting and its brush.</summary>
+    public void RemoveAxis(string field)
+    {
+        Axes = Axes.Where(a => a != field).ToList();
+        AggregateAxes = AggregateAxes.Where(a => a != field).ToList();
+        Brushes = Brushes.Where(b => b.Field != field).ToList();
     }
 
     public PlotSpec Copy(string? newId = null)

@@ -229,6 +229,18 @@
     [JSInvokable]
     public void OnLegend(string id, string key) => State.LegendClicked(id, key);
 
+    /// <summary>A parallel coordinates plot's axes as the page shows them: {"order": [field…], "ranges": {field: [[lo, hi]…]}}.</summary>
+    [JSInvokable]
+    public void OnParcoords(string id, string json)
+    {
+        var n = JsonNode.Parse(json)!;
+        var order = n["order"]!.AsArray().Select(x => x?.GetValue<string>() ?? "").ToList();
+        var ranges = new Dictionary<string, List<(double, double)>>();
+        foreach (var (field, list) in n["ranges"]!.AsObject())
+            ranges[field] = list!.AsArray().Select(r => (r![0]!.GetValue<double>(), r[1]!.GetValue<double>())).ToList();
+        State.ParcoordsChanged(id, order, ranges);
+    }
+
     // ---- automation (--benchmark / --export-test) ----
 
     private async Task AfterFirstPlot()

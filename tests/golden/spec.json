@@ -12,7 +12,7 @@
   "plot_not_object": "plot must be an object, got str",
   "plot_missing_keys": "plot is missing id, dataset",
   "plot_empty_id": "plot id must be a non-empty string",
-  "plot_bad_chart": "unknown chart type 'pie' (expected one of scatter, bar, contour, line, box, heatmap)",
+  "plot_bad_chart": "unknown chart type 'pie' (expected one of scatter, bar, contour, line, box, heatmap, parcoords)",
   "plot_bad_agg": "unknown aggregation 'avg' (expected one of mean, median, sum, min, max, count)",
   "plot_x_number": "x must be a string",
   "plot_filters_not_list": "filters must be a list",
